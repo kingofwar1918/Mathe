@@ -24,6 +24,7 @@ button{font:inherit;min-height:var(--tap);padding:12px 18px;border-radius:10px;
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--akzent-hell);outline-offset:2px}
 button[disabled]{cursor:default}
+button[disabled]:not(.antwort):not(.schritt){opacity:.45}
 .primaer{background:var(--akzent);border-color:var(--akzent);color:#fff;font-weight:600}
 .antworten{display:grid;gap:10px;margin:14px 0}
 .antwort{text-align:left;width:100%}
@@ -58,6 +59,11 @@ input[type=text],input[type=password]{font:inherit;min-height:var(--tap);
 .zahlfeld{display:flex;gap:10px;align-items:center;max-width:320px}
 .zahlfeld input{font:inherit;min-height:var(--tap);padding:10px;border:1px solid var(--rand);border-radius:10px;width:100%;background:#fff}
 .papier{background:#fdf6e3;border-color:#e8d9a8}
+.pillen{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.pille{min-height:44px;padding:8px 14px;font-size:.95rem;color:var(--gedaempft)}
+.pille.an{background:#e8eef7;border-color:var(--akzent-hell);color:var(--akzent);font-weight:600}
+.erkl-text{font-size:1.05rem;min-height:3.2em;margin:10px 0}
+.bonus{background:linear-gradient(135deg,#fff7e6,#ffffff);border-color:#f0c36d}
 .dialog-hg{position:fixed;inset:0;background:rgba(20,28,38,.45);display:flex;
            align-items:center;justify-content:center;padding:20px;z-index:50}
 .dialog{background:#fff;border-radius:var(--radius);padding:20px;max-width:420px;width:100%}
@@ -99,7 +105,7 @@ input[type=text],input[type=password]{font:inherit;min-height:var(--tap);
    ======================================================================== */
 const DATEN = {
   titel: "Konstruktionen im Dreieck",
-  untertitel: "Mathbuch 2, LU F. Arbeite die Themenblöcke der Reihe nach durch. Neue Blöcke schaltet deine Lehrperson frei.",
+  untertitel: "Mathbuch 2, LU F. Arbeite die Themenblöcke der Reihe nach durch. Neue Blöcke schaltet deine Lehrperson frei. Wer alle Codes hat, bekommt ein Bonus-Spiel.",
   lehrerPin: "yjc1fz",
   bestanden: 0.8,
   bloecke: [
@@ -412,8 +418,9 @@ const DREIECKE = {
   stumpf: [{ x: 120, y: 290 }, { x: 480, y: 290 }, { x: 190, y: 190 }]
 };
 /* Liefert Geraden [{p, d, strecke?}] und den Zielpunkt */
-function figurDaten(art, linien) {
-  const [A, B, C] = DREIECKE[art];
+function figurDaten(art, linien) { return figurDatenTri(DREIECKE[art], linien); }
+function figurDatenTri(dreieck, linien) {
+  const [A, B, C] = dreieck;
   const ecken = [A, B, C];
   const gegen = [[B, C], [C, A], [A, B]];
   let geraden = [];
@@ -463,12 +470,17 @@ function zeichnen() {
   buehne.replaceChildren();
   window.scrollTo(0, 0);
   ({ start: startBild, aufgabe: aufgabeBild, ergebnis: ergebnisBild,
-     lehrer: lehrerBild })[Zustand.bildschirm]();
+     lehrer: lehrerBild, erklaeren: erklaerenBild, spiel: spielBild })[Zustand.bildschirm]();
 }
 function zumStart() { Zustand.bildschirm = "start"; zeichnen(); }
 
 function startBild() {
   const ergebnisse = Speicher.lies("ergebnisse", {});
+  buehne.append(el("div", { class: "karte block" },
+    el("div", {},
+      el("h2", { style: "margin:.1em 0" }, "📘 Erklärungen zum Repetieren"),
+      el("div", { class: "gedaempft" }, "Alle Konstruktionen Schritt für Schritt: Mittelsenkrechte, Winkelhalbierende, Lot, Umkreis, Inkreis, Höhen, Schwerpunkt, Strecke teilen und mehr")),
+    el("button", { class: "primaer", onclick: () => { Zustand.bildschirm = "erklaeren"; zeichnen(); } }, "Ansehen")));
   DATEN.bloecke.forEach((b, i) => {
     const frei = istFrei(i);
     const best = ergebnisse[i];
@@ -501,6 +513,16 @@ function startBild() {
         el("div", { style: "margin-top:6px" }, status)),
       rechts));
   });
+  const frei = spielFrei();
+  buehne.append(el("div", { class: "karte block" + (frei ? " bonus" : " gesperrt") },
+    el("div", {},
+      el("div", { class: "nr" }, "Bonus"),
+      el("h2", { style: "margin:.1em 0" }, "🎯 Punkt-Jagd"),
+      el("div", { class: "gedaempft" }, frei
+        ? `Minispiel: Schätze U, I, S und H ohne Hilfslinien. Rekord: ${Speicher.lies("rekord", 0)} Punkte`
+        : "Öffnet sich, sobald du alle Freischalt-Codes eingegeben hast."),
+      el("div", { style: "margin-top:6px" }, el("span", { class: "abzeichen " + (frei ? "" : "zu") }, frei ? "🎮 frei" : "🔒 gesperrt"))),
+    frei ? el("button", { class: "primaer", onclick: () => { Zustand.bildschirm = "spiel"; zeichnen(); } }, "Spielen") : null));
   buehne.append(el("div", { class: "zeile nicht-drucken" },
     el("button", { onclick: () => { Zustand.bildschirm = "lehrer"; zeichnen(); } }, "Für die Lehrperson")));
 }
@@ -699,6 +721,7 @@ function ergebnisBild() {
     el("div", { class: "zeile nicht-drucken", style: "margin-top:14px" },
       el("button", { class: "primaer", onclick: () => blockStarten(Zustand.block) }, "Nochmals üben"),
       naechster !== null && istFrei(naechster) ? el("button", { onclick: () => blockStarten(naechster) }, "Nächster Block") : null,
+      el("button", { onclick: () => { Zustand.bildschirm = "erklaeren"; zeichnen(); } }, "Erklärungen ansehen"),
       el("button", { onclick: () => window.print() }, "Ergebnis drucken"),
       el("button", { onclick: zumStart }, "Zur Übersicht"))));
 }
@@ -739,6 +762,231 @@ function lehrerBild() {
       el("button", { class: "primaer", onclick: oeffnen }, "Öffnen"),
       el("button", { onclick: zumStart }, "Zurück")),
     bereich));
+}
+
+/* ========================================================================
+   ERKLÄRUNGEN — Schritt-für-Schritt-Zeichnungen zum Repetieren.
+   Jede Konstruktion: n (Name), s (Schritte: [Text, Zeichenfunktion]).
+   ======================================================================== */
+const Erkl = (() => {
+  const NS = "http://www.w3.org/2000/svg"; let sv = null;
+  const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y}),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y}),mul=(a,k)=>({x:a.x*k,y:a.y*k}),dt=(a,b)=>a.x*b.x+a.y*b.y,len=a=>Math.hypot(a.x,a.y),unit=a=>mul(a,1/len(a)),perp=u=>({x:-u.y,y:u.x}),mid=(a,b)=>mul(add(a,b),.5),P=(x,y)=>({x,y});
+  function cc(c1,r1,c2,r2){const d=len(sub(c2,c1)),a=(r1*r1-r2*r2+d*d)/(2*d),h=Math.sqrt(Math.max(0,r1*r1-a*a)),u=unit(sub(c2,c1)),m=add(c1,mul(u,a)),p=perp(u);return[add(m,mul(p,h)),add(m,mul(p,-h))]}
+  function inter(p1,p2,p3,p4){const d1=sub(p2,p1),d2=sub(p4,p3),den=d1.x*d2.y-d1.y*d2.x,t=((p3.x-p1.x)*d2.y-(p3.y-p1.y)*d2.x)/den;return add(p1,mul(d1,t))}
+  function foot(p,a,b){const d=unit(sub(b,a));return add(a,mul(d,dt(sub(p,a),d)))}
+  function lc(p,d,c,r){const f=sub(p,c),b=dt(f,d),q=dt(f,f)-r*r,s=Math.sqrt(b*b-q);return[add(p,mul(d,-b-s)),add(p,mul(d,-b+s))]}
+  function far(pts,ref){return len(sub(pts[0],ref))>len(sub(pts[1],ref))?pts[0]:pts[1]}
+  let ACT=false;const ORG="#D85A30",PUR="#7F77DD",GR="#B4B2A9",TXT="#1b2430";
+  const col=c=>ACT?ORG:(c||TXT);
+  function mk(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);sv.appendChild(e);return e}
+  function seg(p,q,w,c,dash){mk("line",{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:col(c),"stroke-width":w||1.5,"stroke-dasharray":dash||"none","stroke-linecap":"round"})}
+  function ext(p,q,e,w,c,dash){const u=unit(sub(q,p));seg(sub(p,mul(u,e)),add(q,mul(u,e)),w,c,dash)}
+  function arc(c,r,a1,a2,cl,w){const R=Math.PI/180,p1=add(c,mul(P(Math.cos(a1*R),Math.sin(a1*R)),r)),p2=add(c,mul(P(Math.cos(a2*R),Math.sin(a2*R)),r));mk("path",{d:`M${p1.x} ${p1.y}A${r} ${r} 0 ${Math.abs(a2-a1)>180?1:0} 1 ${p2.x} ${p2.y}`,fill:"none",stroke:ACT?ORG:(cl||GR),"stroke-width":w||1.2})}
+  function arcs(c,r,pts,sp){pts.forEach(p=>{const a=Math.atan2(p.y-c.y,p.x-c.x)*180/Math.PI;arc(c,r,a-(sp||16),a+(sp||16))})}
+  function circ(c,r,cl,dash){mk("circle",{cx:c.x,cy:c.y,r,fill:"none",stroke:ACT?ORG:(cl||GR),"stroke-width":1.3,"stroke-dasharray":dash||"none"})}
+  function dot(p,c){mk("circle",{cx:p.x,cy:p.y,r:3.5,fill:ACT?ORG:(c||TXT)})}
+  function lab(p,s,dx,dy,c,sz){const e=mk("text",{x:p.x+(dx||0),y:p.y+(dy||0),fill:ACT?ORG:(c||TXT),"font-size":sz||15,"text-anchor":"middle","dominant-baseline":"central"});e.textContent=s}
+  function ra(f,d1,d2,s){s=s||11;const a=add(f,mul(d1,s)),b=add(a,mul(d2,s)),c=add(f,mul(d2,s));mk("path",{d:`M${a.x} ${a.y}L${b.x} ${b.y}L${c.x} ${c.y}`,fill:"none",stroke:col(),"stroke-width":1})}
+  function ang(v,d1,d2,r,cl){const a1=Math.atan2(d1.y,d1.x),a2=Math.atan2(d2.y,d2.x);let df=a2-a1;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;const p1=add(v,mul(d1,r)),p2=add(v,mul(P(Math.cos(a1+df),Math.sin(a1+df)),r));mk("path",{d:`M${p1.x} ${p1.y}A${r} ${r} 0 0 ${df>0?1:0} ${p2.x} ${p2.y}`,fill:"none",stroke:col(cl||PUR),"stroke-width":1.5})}
+  const A=P(200,370),B=P(480,370),C=P(330,170);
+  function tri(c){mk("polygon",{points:`${A.x},${A.y} ${B.x},${B.y} ${C.x},${C.y}`,fill:"none",stroke:col(c),"stroke-width":1.8});lab(A,"A",-14,10);lab(B,"B",14,10);lab(C,"C",0,-16);lab(mid(A,B),"c",0,18,null,13);lab(mid(B,C),"a",14,-6,null,13);lab(mid(A,C),"b",-14,-6,null,13)}
+  function msk(p,q,k){const r=k*len(sub(q,p)),I=cc(p,r,q,r);arcs(p,r,I,14);arcs(q,r,I,14);return I}
+  function bis(v,p,q){const u1=unit(sub(p,v)),u2=unit(sub(q,v)),P1=add(v,mul(u1,55)),P2=add(v,mul(u2,55)),W=far(cc(P1,50,P2,50),v);const g1=Math.atan2(u1.y,u1.x)*180/Math.PI,g2=Math.atan2(u2.y,u2.x)*180/Math.PI;arc(v,55,g1-6,g1+6);arc(v,55,g2-6,g2+6);arcs(P1,50,[W],12);arcs(P2,50,[W],12);return W}
+  const K=[];
+  (()=>{const a=P(180,240),b=P(500,240),r=200,I=cc(a,r,b,r),M=mid(a,b);K.push({n:"Mittelsenkrechte",s:[
+  ["Gegeben ist die Strecke AB.",()=>{seg(a,b,2);dot(a);dot(b);lab(a,"A",-14,0);lab(b,"B",14,0)}],
+  ["Zirkel mehr als halb so weit öffnen, wie AB lang ist. Um A je einen Bogen oberhalb und unterhalb der Strecke schlagen.",()=>arcs(a,r,I,16)],
+  ["Mit derselben Zirkelöffnung um B. Die Bögen schneiden sich in zwei Punkten.",()=>{arcs(b,r,I,16);I.forEach(p=>dot(p))}],
+  ["Die beiden Schnittpunkte verbinden: Das ist die Mittelsenkrechte m. Sie halbiert AB im Punkt M und steht senkrecht darauf. Jeder Punkt auf m ist von A und B gleich weit entfernt.",()=>{ext(I[0],I[1],15,1.8);dot(M,PUR);lab(M,"M",-14,14);ra(M,P(1,0),P(0,-1));lab(I[1],"m",14,-10)}]]})})();
+  (()=>{const S=P(170,330),d1=P(1,0),d2=unit(P(.643,-.766)),P1=add(S,mul(d1,140)),P2=add(S,mul(d2,140)),W=far(cc(P1,120,P2,120),S),u=unit(sub(W,S));K.push({n:"Winkelhalbierende",s:[
+  ["Gegeben ist ein Winkel mit dem Scheitel S und den Schenkeln g und h.",()=>{seg(S,add(S,mul(d1,430)),2);seg(S,add(S,mul(d2,390)),2);dot(S);lab(S,"S",-14,6);lab(add(S,mul(d1,430)),"g",0,16);lab(add(S,mul(d2,390)),"h",14,0)}],
+  ["Einen Kreisbogen um S schlagen. Er schneidet beide Schenkel.",()=>{arc(S,140,-58,8);dot(P1);dot(P2)}],
+  ["Um beide Schnittpunkte je einen gleich grossen Bogen schlagen. Sie schneiden sich im Innern des Winkels.",()=>{arcs(P1,120,[W],16);arcs(P2,120,[W],16);dot(W)}],
+  ["S mit diesem Schnittpunkt verbinden: Das ist die Winkelhalbierende w. Jeder Punkt auf w ist von beiden Schenkeln gleich weit entfernt.",()=>{seg(S,add(S,mul(u,420)),1.8);lab(add(S,mul(u,420)),"w",14,0)}]]})})();
+  (()=>{const g1=P(70,320),g2=P(610,285),Pp=P(320,110),d=unit(sub(g2,g1)),TQ=lc(g1,d,Pp,260),T=TQ[0],Q=TQ[1],r2=0.55*len(sub(Q,T)),F=far(cc(T,r2,Q,r2),Pp),Fo=foot(Pp,g1,g2);K.push({n:"Lot fällen",s:[
+  ["Gegeben sind die Gerade g und der Punkt P. Gesucht ist die Senkrechte von P auf g.",()=>{seg(g1,g2,2);dot(Pp);lab(Pp,"P",14,-8);lab(g2,"g",0,16)}],
+  ["Einen Kreisbogen um P schlagen, der g in zwei Punkten T und Q schneidet.",()=>{arcs(Pp,260,[T,Q],12);dot(T);dot(Q);lab(T,"T",-4,18);lab(Q,"Q",4,18)}],
+  ["Um T und Q je einen gleich grossen Bogen schlagen (auf der anderen Seite von g).",()=>{arcs(T,r2,[F],14);arcs(Q,r2,[F],14);dot(F)}],
+  ["P mit dem Schnittpunkt verbinden: Das ist das Lot. Es steht im rechten Winkel auf g. Mit dem Geodreieck geht es schneller, die Konstruktion ist dafür ganz exakt.",()=>{ext(Pp,F,15,1.8);ra(Fo,mul(d,-1),unit(sub(Pp,Fo)))}]]})})();
+  (()=>{let I1,I2;const U=inter(...cc(A,.56*280,B,.56*280),...cc(B,.6*len(sub(C,B)),C,.6*len(sub(C,B)))),R=len(sub(U,A));K.push({n:"Umkreis",s:[
+  ["Gegeben ist das Dreieck ABC.",()=>tri()],
+  ["Mittelsenkrechte m_c der Seite c konstruieren (Bögen um A und B).",()=>{I1=msk(A,B,.56);ext(I1[0],I1[1],10,1.5);lab(I1[1],"m_c",22,0,null,13)}],
+  ["Mittelsenkrechte m_a der Seite a konstruieren (Bögen um B und C).",()=>{I2=msk(B,C,.6);ext(I2[0],I2[1],30,1.5);lab(I2[0],"m_a",8,-24,null,13)}],
+  ["Der Schnittpunkt ist der Umkreismittelpunkt U. Die dritte Mittelsenkrechte (gestrichelt) geht zur Kontrolle auch durch U.",()=>{const M=mid(A,C),u=perp(unit(sub(C,A)));seg(add(M,mul(u,-60)),add(M,mul(u,170)),1,null,"4 4");dot(U,PUR);lab(U,"U",14,-10,PUR)}],
+  ["Zirkel in U einstechen und bis zu einer Ecke öffnen. Der Umkreis geht durch A, B und C. Beim spitzwinkligen Dreieck liegt U innen.",()=>{circ(U,R,PUR);seg(U,A,1,PUR,"3 3");lab(mid(U,A),"r",-6,-10,PUR,13)}]]})})();
+  (()=>{let Wa,Wb;K.push({n:"Inkreis",s:[
+  ["Gegeben ist das Dreieck ABC.",()=>tri()],
+  ["Winkelhalbierende w_α konstruieren: Bogen um A, dann zwei gleich grosse Bögen.",()=>{Wa=bis(A,B,C);const u=unit(sub(Wa,A));seg(A,add(A,mul(u,260)),1.5);lab(add(A,mul(u,260)),"w_α",16,0,null,13)}],
+  ["Winkelhalbierende w_β gleich konstruieren.",()=>{Wb=bis(B,C,A);const u=unit(sub(Wb,B));seg(B,add(B,mul(u,260)),1.5);lab(add(B,mul(u,260)),"w_β",-18,0,null,13)}],
+  ["Der Schnittpunkt ist der Inkreismittelpunkt I. Er liegt immer im Innern.",()=>{const I=inter(A,Wa,B,Wb);dot(I,PUR);lab(I,"I",14,-10,PUR)}],
+  ["Lot von I auf eine Seite fällen (hier c). Die Strecke vom Lotfusspunkt bis I ist der Radius r. Der Kreis um I mit r berührt alle drei Seiten.",()=>{const I=inter(A,Wa,B,Wb),F=foot(I,A,B),r=len(sub(I,F));seg(I,F,1.5,PUR);ra(F,P(1,0),P(0,-1),9);lab(mid(I,F),"r",10,0,PUR,13);circ(I,r,PUR)}]]})})();
+  (()=>{const Fc=foot(C,A,B),Fa=foot(A,B,C),Fb=foot(B,A,C),H=inter(C,Fc,A,Fa);K.push({n:"Höhen",s:[
+  ["Gegeben ist das Dreieck ABC. Eine Höhe ist das Lot von einer Ecke auf die gegenüberliegende Seite.",()=>tri()],
+  ["Höhe h_c: Lot von C auf die Seite c (mit Geodreieck oder konstruiert wie beim Lot).",()=>{seg(C,Fc,1.5);ra(Fc,P(1,0),P(0,-1),9);lab(mid(C,Fc),"h_c",16,30,null,13)}],
+  ["Höhe h_a: Lot von A auf die Seite a.",()=>{seg(A,Fa,1.5);ra(Fa,unit(sub(B,Fa)),unit(sub(A,Fa)),9);lab(mid(A,Fa),"h_a",0,14,null,13)}],
+  ["Höhe h_b: Lot von B auf die Seite b.",()=>{seg(B,Fb,1.5);ra(Fb,unit(sub(A,Fb)),unit(sub(B,Fb)),9);lab(mid(B,Fb),"h_b",0,14,null,13)}],
+  ["Alle drei Höhen schneiden sich im Höhenschnittpunkt H. Spitzwinklig: innen; rechtwinklig: in der Ecke mit dem rechten Winkel; stumpfwinklig: ausserhalb.",()=>{dot(H,PUR);lab(H,"H",14,-6,PUR)}]]})})();
+  (()=>{const Ma=mid(B,C),Mb=mid(A,C),Mc=mid(A,B),S=mul(add(add(A,B),C),1/3);K.push({n:"Schwerpunkt",s:[
+  ["Gegeben ist das Dreieck ABC.",()=>tri()],
+  ["Seitenmittelpunkte M_a, M_b, M_c bestimmen (mit der Mittelsenkrechten oder durch Abmessen).",()=>{[[Ma,"M_a",22,-6],[Mb,"M_b",-22,-6],[Mc,"M_c",0,-14]].forEach(m=>{dot(m[0]);lab(m[0],m[1],m[2],m[3],null,12)})}],
+  ["Seitenhalbierende s_a: M_a mit der gegenüberliegenden Ecke A verbinden.",()=>seg(A,Ma,1.5)],
+  ["Ebenso s_b (M_b mit B) und s_c (M_c mit C).",()=>{seg(B,Mb,1.5);seg(C,Mc,1.5)}],
+  ["Der Schnittpunkt ist der Schwerpunkt S. Er teilt jede Seitenhalbierende im Verhältnis 2 : 1, also AS = 2 · SM_a.",()=>{seg(A,S,3,"#1D9E75");seg(S,Ma,3,PUR);dot(S,PUR);lab(S,"S",6,16,PUR);lab(mid(A,S),"2 Teile",-4,-14,"#1D9E75",12);lab(mid(S,Ma),"1 Teil",18,-12,PUR,12)}]]})})();
+  (()=>{const Q=P(150,110),T=P(530,110),d=unit(P(.35,.94)),Ps=[1,2,3].map(k=>add(Q,mul(d,90*k))),D=[1,2].map(k=>add(Q,mul(sub(T,Q),k/3)));K.push({n:"Strecke teilen",s:[
+  ["Gegeben ist die Strecke QT (z. B. s_a). Sie soll in 3 gleiche Teile geteilt werden.",()=>{seg(Q,T,2);dot(Q);dot(T);lab(Q,"Q",-6,-14);lab(T,"T",6,-14)}],
+  ["Von Q aus einen beliebigen schrägen Strahl zeichnen.",()=>seg(Q,add(Q,mul(d,330)),1.3)],
+  ["Mit dem Zirkel 3 gleich lange Stücke auf dem Strahl abtragen. Der letzte Punkt heisst P.",()=>{let pr=Q;Ps.forEach(p=>{arcs(pr,90,[p],12);dot(p);pr=p});lab(Ps[2],"P",-16,4)}],
+  ["P mit T verbinden.",()=>seg(Ps[2],T,1.5)],
+  ["Durch die anderen Punkte Parallelen zu PT zeichnen (Geodreieck verschieben). Sie teilen QT in 3 gleiche Teile.",()=>{[0,1].forEach(i=>{seg(Ps[i],D[i],1.5,null,"5 3");dot(D[i],PUR)});seg(Q,D[0],3,PUR);lab(mid(Q,D[0]),"1",0,-14,PUR,13);lab(mid(D[0],D[1]),"2",0,-14,PUR,13);lab(mid(D[1],T),"3",0,-14,PUR,13)}]]})})();
+  (()=>{const R=Math.PI/180,Bp=P(480,360),Cp=P(200,360),u=P(Math.cos(130*R),-Math.sin(130*R)),bl=280*Math.sin(70*R)/Math.sin(60*R),Ap=add(Bp,mul(u,bl)),dAC=unit(sub(Cp,Ap)),A1=add(Bp,mul(u,130)),bL=len(sub(Cp,Ap));K.push({n:"Beispiel a, α, β",s:[
+  ["Planfigur: a = 7 cm, α = 60°, β = 50°. β liegt an a an, α nicht. Zuerst a hinlegen: Das gibt B und C.",()=>{seg(Cp,Bp,2.2);dot(Bp);dot(Cp);lab(Bp,"B",12,14);lab(Cp,"C",-12,14);lab(mid(Bp,Cp),"a = 7 cm",0,18,null,13)}],
+  ["β = 50° bei B an a antragen. Das gibt den Schenkel g₁. A liegt irgendwo darauf.",()=>{seg(Bp,add(Bp,mul(u,380)),1.5);ang(Bp,P(-1,0),u,34);lab(add(Bp,P(-46,-18)),"β",0,0,PUR,13);lab(add(Bp,mul(u,380)),"g₁",-14,0,null,13)}],
+  ["Einen beliebigen Hilfspunkt A' auf g₁ wählen und dort α = 60° an g₁ antragen. Das gibt g₂: Die Richtung stimmt, der Ort noch nicht.",()=>{dot(A1);lab(A1,"A'",16,-4,null,13);seg(sub(A1,mul(dAC,40)),add(A1,mul(dAC,190)),1.5);ang(A1,mul(u,-1),dAC,26);lab(add(A1,mul(dAC,190)),"g₂",-8,14,null,13)}],
+  ["g₂ parallel verschieben, bis die Linie durch C geht. Das gibt g₃. Parallele Linien schneiden g₁ unter demselben Winkel (Stufenwinkel).",()=>{seg(add(Cp,mul(dAC,30)),sub(Cp,mul(dAC,bL+60)),1.5,null,"6 4");lab(sub(Cp,mul(dAC,bL+60)),"g₃",-14,0,null,13)}],
+  ["g₃ schneidet g₁ im gesuchten Punkt A. Kontrolle: γ nachmessen, es müssen 70° sein. Alternative: γ = 180° − 60° − 50° = 70° ausrechnen und mit a, β, γ konstruieren (WSW).",()=>{mk("polygon",{points:`${Ap.x},${Ap.y} ${Bp.x},${Bp.y} ${Cp.x},${Cp.y}`,fill:"none",stroke:ORG,"stroke-width":2.5});dot(Ap);lab(Ap,"A",-12,-12);ang(Ap,unit(sub(Bp,Ap)),dAC,30);lab(add(Ap,P(0,42)),"α",0,0,PUR,13);ang(Cp,P(1,0),unit(sub(Ap,Cp)),30);lab(add(Cp,P(42,-22)),"γ",0,0,PUR,13)}]]})})();
+  (()=>{const R=Math.PI/180,Ap=P(120,400),Bp=P(520,400),d=P(Math.cos(35*R),-Math.sin(35*R)),a=270,X=lc(Ap,d,Bp,a),C1=X[0],C2=X[1];K.push({n:"SsW: zwei Lösungen",s:[
+  ["Gegeben: c, α und a. Hier liegt α gegenüber der kürzeren Seite a (a < c). Zuerst c zeichnen.",()=>{seg(Ap,Bp,2);dot(Ap);dot(Bp);lab(Ap,"A",-12,12);lab(Bp,"B",12,12);lab(mid(Ap,Bp),"c",0,18,null,13)}],
+  ["α bei A antragen. C liegt auf diesem Schenkel.",()=>{seg(Ap,add(Ap,mul(d,520)),1.5);ang(Ap,P(1,0),d,40);lab(add(Ap,P(56,-14)),"α",0,0,PUR,13)}],
+  ["Kreisbogen um B mit Radius a. Er trifft den Schenkel zweimal: C₁ und C₂.",()=>{arcs(Bp,a,[C1,C2],14);dot(C1);dot(C2);lab(C1,"C₁",-4,-16);lab(C2,"C₂",-6,-16)}],
+  ["Zwei verschiedene Dreiecke passen zu den Angaben: Die Konstruktion ist nicht eindeutig. Eindeutig wird SsW nur, wenn der Winkel der längeren Seite gegenüberliegt.",()=>{seg(Bp,C1,2,ORG);seg(Bp,C2,2,PUR);lab(mid(Bp,C1),"a",-6,14,ORG,13);lab(mid(Bp,C2),"a",14,0,PUR,13)}]]})})();
+  return {
+    K,
+    zeichne(svgEl, ci, si) {
+      sv = svgEl; sv.replaceChildren();
+      K[ci].s.forEach((s, i) => { if (i <= si) { ACT = (i === si && i > 0); s[1](); } });
+      ACT = false;
+    }
+  };
+})();
+
+function erklaerenBild() {
+  const z = Zustand.erkl || (Zustand.erkl = { ci: 0, si: 0 });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 680 470"); svg.setAttribute("class", "figur");
+  const text = el("p", { class: "erkl-text" });
+  const zaehler = el("span", { class: "gedaempft" });
+  const zurueck = el("button", { onclick: () => { z.si = Math.max(0, z.si - 1); neu(); } }, "◀ Zurück");
+  const weiter = el("button", { class: "primaer", onclick: () => { z.si = Math.min(Erkl.K[z.ci].s.length - 1, z.si + 1); neu(); } }, "Weiter ▶");
+  const pillen = el("div", { class: "pillen" });
+  Erkl.K.forEach((k, i) => pillen.append(el("button", { class: "pille", onclick: () => { z.ci = i; z.si = 0; neu(); } }, k.n)));
+  function neu() {
+    const k = Erkl.K[z.ci];
+    Erkl.zeichne(svg, z.ci, z.si);
+    text.textContent = k.s[z.si][0];
+    zaehler.textContent = `Schritt ${z.si + 1} von ${k.s.length}`;
+    zurueck.disabled = z.si === 0; weiter.disabled = z.si === k.s.length - 1;
+    [...pillen.children].forEach((b, i) => b.classList.toggle("an", i === z.ci));
+  }
+  buehne.append(
+    el("div", { class: "zeile nicht-drucken", style: "justify-content:space-between;margin-bottom:10px" },
+      el("h2", { style: "margin:0" }, "📘 Erklärungen zum Repetieren"),
+      el("button", { onclick: zumStart }, "Zur Übersicht")),
+    el("div", { class: "karte" },
+      el("p", { class: "gedaempft", style: "margin-top:0" }, "Wähle eine Konstruktion. Mit «Weiter» kommt jeweils ein Schritt dazu. Was neu ist, ist orange markiert."),
+      pillen, svg, text,
+      el("div", { class: "zeile" }, zurueck, weiter, zaehler)));
+  neu();
+}
+
+/* ========================================================================
+   BONUS-SPIEL «Punkt-Jagd» — öffnet sich, wenn alle Blöcke frei sind.
+   Ein Dreieck ohne Hilfslinien: den gesuchten Punkt schätzen und antippen.
+   ======================================================================== */
+const SPIEL = { runden: 10, ziele: [
+  { k: "U", name: "den Umkreismittelpunkt U", linien: "mittelsenkrechte", hilfe: "Schnittpunkt der Mittelsenkrechten" },
+  { k: "I", name: "den Inkreismittelpunkt I", linien: "winkelhalbierende", hilfe: "Schnittpunkt der Winkelhalbierenden" },
+  { k: "S", name: "den Schwerpunkt S", linien: "seitenhalbierende", hilfe: "Schnittpunkt der Seitenhalbierenden" },
+  { k: "H", name: "den Höhenschnittpunkt H", linien: "hoehen", hilfe: "Schnittpunkt der Höhen" }
+] };
+function spielFrei() { return DATEN.bloecke.every((_, i) => istFrei(i)); }
+
+function zufallsDreieck() {
+  const r = (a, b) => a + Math.random() * (b - a);
+  for (let n = 0; n < 500; n++) {
+    const e = [{ x: r(50, 220), y: r(290, 380) }, { x: r(380, 550), y: r(290, 380) }, { x: r(90, 510), y: r(50, 190) }];
+    const winkel = e.map((p, i) => {
+      const a = G.sub(e[(i + 1) % 3], p), b = G.sub(e[(i + 2) % 3], p);
+      return Math.acos((a.x * b.x + a.y * b.y) / (G.len(a) * G.len(b))) * 180 / Math.PI;
+    });
+    if (Math.min(...winkel) < 28) continue;
+    const ok = SPIEL.ziele.every(z => { const p = figurDatenTri(e, z.linien).ziel; return p.x > 25 && p.x < 575 && p.y > 25 && p.y < 395; });
+    if (ok) return e;
+  }
+  return DREIECKE.spitz;
+}
+
+function spielBild() {
+  const sp = Zustand.spiel = { runde: 0, punkte: 0 };
+  const rekord = Speicher.lies("rekord", 0);
+  const kopf = el("div", { class: "zeile", style: "justify-content:space-between" });
+  const auftrag = el("h2", {});
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 600 420"); svg.setAttribute("class", "figur");
+  const rueck = el("div", { class: "rueckmeldung verborgen" });
+  const weiter = el("button", { class: "primaer verborgen", style: "margin-top:12px" }, "Nächste Runde");
+  let aktuell = null, erledigt = false;
+  const mach = (tag, att) => { const e = document.createElementNS(NS, tag); for (const k in att) e.setAttribute(k, att[k]); svg.append(e); return e; };
+
+  function runde() {
+    erledigt = false; svg.replaceChildren(); rueck.classList.add("verborgen"); weiter.classList.add("verborgen");
+    const ecken = zufallsDreieck();
+    const ziel = SPIEL.ziele[Math.floor(Math.random() * SPIEL.ziele.length)];
+    aktuell = { ecken, ziel, daten: figurDatenTri(ecken, ziel.linien) };
+    kopf.replaceChildren(el("span", { class: "gedaempft" }, `Runde ${sp.runde + 1} von ${SPIEL.runden}`),
+      el("span", { class: "abzeichen offen" }, `${sp.punkte} Punkte`));
+    auftrag.textContent = `Tippe auf ${ziel.name}.`;
+    mach("polygon", { points: ecken.map(e => `${e.x},${e.y}`).join(" "), fill: "rgba(31,78,121,.06)", stroke: "#1b2430", "stroke-width": 2.5 });
+    ["A", "B", "C"].forEach((n, i) => {
+      const e = ecken[i], s = G.unit(G.sub(e, G.mul(G.add(G.add(ecken[0], ecken[1]), ecken[2]), 1 / 3)));
+      const t = mach("text", { x: e.x + s.x * 18, y: e.y + s.y * 18 + 6, "font-size": 18, "text-anchor": "middle", fill: "#1b2430" }); t.textContent = n;
+    });
+  }
+  svg.addEventListener("click", ev => {
+    if (erledigt || !aktuell) return;
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const m = svg.getScreenCTM(); if (!m) return;
+    const p = pt.matrixTransform(m.inverse()); erledigt = true;
+    const { daten, ziel } = aktuell;
+    const farben = ["#2e6bb0", "#1e7f4f", "#8a3fb0"];
+    daten.geraden.forEach((g, i) => {
+      const d = G.unit(g.d);
+      const p1 = g.strecke ? g.p : G.sub(g.p, G.mul(d, 900)), p2 = g.strecke ? g.strecke : G.add(g.p, G.mul(d, 900));
+      mach("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: farben[i], "stroke-width": 1.5, "stroke-dasharray": "6 4" });
+    });
+    const abstand = Math.hypot(p.x - daten.ziel.x, p.y - daten.ziel.y);
+    const pkt = abstand <= 15 ? 3 : abstand <= 35 ? 2 : abstand <= 60 ? 1 : 0;
+    sp.punkte += pkt;
+    mach("circle", { cx: daten.ziel.x, cy: daten.ziel.y, r: 12, fill: "none", stroke: "#1e7f4f", "stroke-width": 3 });
+    mach("circle", { cx: p.x, cy: p.y, r: 7, fill: pkt ? "#1e7f4f" : "#b3352c" });
+    const lob = ["Daneben.", "Knapp.", "Gut geschätzt!", "Volltreffer!"][pkt];
+    rueck.className = "rueckmeldung " + (pkt >= 2 ? "ok" : pkt === 1 ? "" : "nein");
+    rueck.replaceChildren(el("strong", {}, `${lob} +${pkt} ${pkt === 1 ? "Punkt" : "Punkte"}. `),
+      document.createTextNode(`${ziel.k} ist der ${ziel.hilfe} (gestrichelt eingezeichnet).`));
+    kopf.lastChild.textContent = `${sp.punkte} Punkte`;
+    sp.runde++;
+    weiter.textContent = sp.runde < SPIEL.runden ? "Nächste Runde" : "Zum Ergebnis";
+    weiter.classList.remove("verborgen");
+  });
+  weiter.addEventListener("click", () => {
+    if (sp.runde < SPIEL.runden) { runde(); return; }
+    const neuerRekord = sp.punkte > rekord;
+    if (neuerRekord) Speicher.schreib("rekord", sp.punkte);
+    buehne.replaceChildren(el("div", { class: "karte" },
+      el("h2", {}, `🎯 Punkt-Jagd: ${sp.punkte} von ${SPIEL.runden * 3} Punkten`),
+      el("p", { class: "rueckmeldung " + (neuerRekord ? "ok" : "") }, neuerRekord ? "Neuer Rekord auf diesem Gerät!" : `Dein Rekord: ${Math.max(rekord, sp.punkte)} Punkte.`),
+      el("p", { class: "gedaempft" }, "Volltreffer (sehr nah) = 3 Punkte, nah = 2, in der Nähe = 1."),
+      el("div", { class: "zeile" },
+        el("button", { class: "primaer", onclick: () => { Zustand.bildschirm = "spiel"; zeichnen(); } }, "Nochmals spielen"),
+        el("button", { onclick: zumStart }, "Zur Übersicht"))));
+  });
+  buehne.append(
+    el("div", { class: "zeile nicht-drucken", style: "justify-content:space-between;margin-bottom:10px" },
+      el("h2", { style: "margin:0" }, "🎯 Bonus: Punkt-Jagd"),
+      el("button", { onclick: zumStart }, "Zur Übersicht")),
+    el("div", { class: "karte" },
+      el("p", { class: "gedaempft", style: "margin-top:0" }, `Keine Hilfslinien! Schätze, wo der gesuchte Punkt liegt, und tippe ihn an. ${SPIEL.runden} Runden, Rekord: ${rekord} Punkte.`),
+      kopf, auftrag, svg, rueck, weiter));
+  runde();
 }
 
 /* ========================================================================
