@@ -113,7 +113,7 @@ const DATEN = {
           erklaerung:"Die Verbindungslinie der Schnittpunkte ist die Mittelsenkrechte. Sie halbiert AB und steht senkrecht darauf." },
         { typ:"mc", frage:"Warum muss der Zirkel mehr als halb so weit geöffnet sein, wie AB lang ist?",
           antworten:["Sonst schneiden sich die Bögen nicht","Sonst steht die Linie nicht senkrecht","Damit die Bögen besser sichtbar sind","Das spielt keine Rolle"], richtig:0,
-          erklaerung:"Sind die Bögen zu klein, treffen sie sich nicht – dann gibt es keine Schnittpunkte zum Verbinden." },
+          erklaerung:"Sind die Bögen zu klein, treffen sie sich nicht. Dann gibt es keine Schnittpunkte zum Verbinden." },
         { typ:"mc", frage:"Welche Eigenschaft haben alle Punkte auf der Mittelsenkrechten von AB?",
           antworten:["Sie sind von A und B gleich weit entfernt","Sie liegen alle auf der Strecke AB","Sie sind von zwei Geraden gleich weit entfernt","Sie sind alle gleich weit von der Strecke AB entfernt"], richtig:0,
           erklaerung:"Die Mittelsenkrechte ist der geometrische Ort aller Punkte, die von A und B den gleichen Abstand haben." },
@@ -140,12 +140,12 @@ const DATEN = {
       code: "376kl0",
       aufgaben: [
         { typ:"mc", frage:"Ein Jugendlokal soll gleich weit vom Hauptbahnhof und vom Bahnhof Stadelhofen entfernt sein. Wo liegen alle möglichen Orte?",
-          antworten:["Auf der Mittelsenkrechten der Strecke Hauptbahnhof–Stadelhofen","Auf der Winkelhalbierenden","Genau in der Mitte zwischen den Bahnhöfen, sonst nirgends","Auf einem Kreis um den Hauptbahnhof"], richtig:0,
+          antworten:["Auf der Mittelsenkrechten der Strecke Hauptbahnhof-Stadelhofen","Auf der Winkelhalbierenden","Genau in der Mitte zwischen den Bahnhöfen, sonst nirgends","Auf einem Kreis um den Hauptbahnhof"], richtig:0,
           erklaerung:"Gleich weit von zwei Punkten entfernt → Mittelsenkrechte. Die Mitte der Strecke ist nur einer dieser Punkte." },
         { typ:"mc", frage:"Das Lokal soll nun auch noch gleich weit vom Bahnhof Enge entfernt sein. Wie findest du den Ort?",
           antworten:["Schnittpunkt von zwei Mittelsenkrechten im Dreieck der drei Bahnhöfe","Schnittpunkt von zwei Winkelhalbierenden","Schnittpunkt von zwei Höhen","Mitte der längsten Seite"], richtig:0,
           erklaerung:"Das ist der Umkreismittelpunkt U des Dreiecks. Er ist von allen drei Ecken gleich weit entfernt." },
-        { typ:"mc", frage:"Eine Verteidigerin will zu beiden «Schusslinien» (Ball–linker Pfosten und Ball–rechter Pfosten) den gleichen Abstand haben. Wo steht sie?",
+        { typ:"mc", frage:"Eine Verteidigerin will zu beiden «Schusslinien» (Ball-linker Pfosten und Ball-rechter Pfosten) den gleichen Abstand haben. Wo steht sie?",
           antworten:["Auf der Winkelhalbierenden zwischen den beiden Schusslinien","Auf der Mittelsenkrechten der Torlinie","Auf der Höhe vom Ball auf die Torlinie","Genau vor dem linken Pfosten"], richtig:0,
           erklaerung:"Gleich weit von zwei Geraden entfernt → Winkelhalbierende." },
         { typ:"mc", frage:"Ein Brunnen soll gleich weit von zwei geraden Strassen entfernt sein, die sich kreuzen. Wo kann er stehen?",
@@ -159,10 +159,10 @@ const DATEN = {
           erklaerung:"Der Platz berührt alle drei Seiten → Inkreis. Sein Mittelpunkt ist der Schnittpunkt der Winkelhalbierenden." },
         { typ:"mc", frage:"Wie viele Punkte gibt es, die von zwei Punkten A und B gleich weit entfernt sind?",
           antworten:["Unendlich viele","Genau einen","Genau zwei","Keinen"], richtig:0,
-          erklaerung:"Alle Punkte der Mittelsenkrechten – das ist eine ganze Gerade." },
+          erklaerung:"Alle Punkte der Mittelsenkrechten, also eine ganze Gerade." },
         { typ:"mc", frage:"Knacknuss: A, B und C liegen auf einer Geraden. Gibt es einen Punkt, der von allen drei gleich weit entfernt ist?",
           antworten:["Nein, die Mittelsenkrechten sind parallel und schneiden sich nie","Ja, der Mittelpunkt von B","Ja, unendlich viele","Ja, genau zwei"], richtig:0,
-          erklaerung:"Die Mittelsenkrechten von AB und BC stehen beide senkrecht auf derselben Geraden. Sie sind parallel – es gibt keinen Schnittpunkt." }
+          erklaerung:"Die Mittelsenkrechten von AB und BC stehen beide senkrecht auf derselben Geraden. Sie sind parallel, darum gibt es keinen Schnittpunkt." }
       ]
     },
     {
@@ -224,7 +224,7 @@ const DATEN = {
           erklaerung:"10.5 cm : 3 = 3.5 cm." },
         { typ:"mc", frage:"Warum lässt sich ein Kartondreieck auf dem Schwerpunkt balancieren?",
           antworten:["Jede Seitenhalbierende teilt das Dreieck in zwei gleich grosse Flächen","S ist von allen Ecken gleich weit entfernt","S ist von allen Seiten gleich weit entfernt","S liegt immer in der Mitte der längsten Seite"], richtig:0,
-          erklaerung:"Auf jeder Seitenhalbierenden ist links und rechts gleich viel Fläche. S liegt auf allen drei – dort ist das Dreieck im Gleichgewicht." }
+          erklaerung:"Auf jeder Seitenhalbierenden ist links und rechts gleich viel Fläche. S liegt auf allen drei. Dort ist das Dreieck im Gleichgewicht." }
       ]
     },
     {
@@ -233,25 +233,25 @@ const DATEN = {
       code: "7ezsci",
       aufgaben: [
         { typ:"mc", frage:"Gegeben: a = 5 cm, b = 6 cm, c = 7 cm. Was trifft zu?",
-          antworten:["SSS – eindeutig konstruierbar","SWS – eindeutig konstruierbar","Nicht konstruierbar","Es gibt zwei verschiedene Lösungen"], richtig:0,
+          antworten:["SSS: eindeutig konstruierbar","SWS: eindeutig konstruierbar","Nicht konstruierbar","Es gibt zwei verschiedene Lösungen"], richtig:0,
           erklaerung:"Drei Seiten = SSS. Die Dreiecksungleichung ist erfüllt (5 + 6 > 7)." },
         { typ:"mc", frage:"Gegeben: b = 4 cm, c = 6 cm, α = 50°. Was trifft zu?",
-          antworten:["SWS – eindeutig, denn α liegt zwischen b und c","SsW – nicht eindeutig","WSW – eindeutig","Nicht konstruierbar"], richtig:0,
+          antworten:["SWS: eindeutig, denn α liegt zwischen b und c","SsW: nicht eindeutig","WSW: eindeutig","Nicht konstruierbar"], richtig:0,
           erklaerung:"α liegt bei A, und dort treffen sich b und c. Also der Winkel zwischen den beiden Seiten: SWS." },
         { typ:"mc", frage:"Gegeben: c = 7 cm, α = 40°, β = 70°. Was trifft zu?",
-          antworten:["WSW – eindeutig","SWS – eindeutig","SsW – zwei Lösungen","Nicht konstruierbar"], richtig:0,
+          antworten:["WSW: eindeutig","SWS: eindeutig","SsW: zwei Lösungen","Nicht konstruierbar"], richtig:0,
           erklaerung:"α und β liegen beide an der Seite c an: WSW. Und 40° + 70° < 180°." },
         { typ:"mc", frage:"Gegeben: b = 7 cm, c = 5 cm, β = 80°. Was trifft zu?",
-          antworten:["SsW – eindeutig, denn β liegt der längeren Seite gegenüber","SsW – zwei Lösungen","SWS – eindeutig","Nicht konstruierbar"], richtig:0,
+          antworten:["SsW: eindeutig, denn β liegt der längeren Seite gegenüber","SsW: zwei Lösungen","SWS: eindeutig","Nicht konstruierbar"], richtig:0,
           erklaerung:"β liegt gegenüber von b, und b ist die längere der beiden Seiten. Dann ist SsW eindeutig." },
         { typ:"mc", frage:"Gegeben: b = 4 cm, c = 7 cm, β = 30°. Was trifft zu?",
           antworten:["Nicht eindeutig: Es gibt zwei verschiedene Dreiecke","Eindeutig nach SsW","Eindeutig nach SWS","Eindeutig nach WSW"], richtig:0,
           erklaerung:"β liegt gegenüber der kürzeren Seite b. Der Kreisbogen um A mit Radius b trifft den Schenkel zweimal." },
         { typ:"mc", frage:"Gegeben: α = 50°, β = 60°, γ = 70°. Was trifft zu?",
-          antworten:["Die Form ist bestimmt, aber nicht die Grösse (ähnliche Dreiecke)","SSS – eindeutig","WSW – eindeutig","Nicht konstruierbar"], richtig:0,
+          antworten:["Die Form ist bestimmt, aber nicht die Grösse (ähnliche Dreiecke)","SSS: eindeutig","WSW: eindeutig","Nicht konstruierbar"], richtig:0,
           erklaerung:"Drei Winkel ergeben ähnliche Dreiecke: gleiche Form, aber beliebige Grösse." },
         { typ:"mc", frage:"Gegeben: a = 3 cm, b = 4 cm, c = 8 cm. Was trifft zu?",
-          antworten:["Nicht konstruierbar","SSS – eindeutig","Zwei Lösungen","Die Form ist bestimmt, die Grösse nicht"], richtig:0,
+          antworten:["Nicht konstruierbar","SSS: eindeutig","Zwei Lösungen","Die Form ist bestimmt, die Grösse nicht"], richtig:0,
           erklaerung:"3 + 4 = 7 ist kleiner als 8. Die Kreisbögen treffen sich nicht (Dreiecksungleichung verletzt)." },
         { typ:"zahl", frage:"Gegeben: α = 60° und β = 50°. Wie gross ist γ?", loesung:70, toleranz:0.01, einheit:"°",
           erklaerung:"Innenwinkelsumme: γ = 180° − 60° − 50° = 70°." },
@@ -265,7 +265,7 @@ const DATEN = {
     },
     {
       titel: "Konstruieren auf Papier",
-      beschreibung: "Mit Zirkel und Geodreieck – mit Selbstkontrolle",
+      beschreibung: "Mit Zirkel und Geodreieck, mit Selbstkontrolle",
       code: "1pwzl2u",
       aufgaben: [
         { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit a = 6 cm, b = 5 cm, c = 7 cm (SSS). Miss den Winkel γ.", loesung:78.5, toleranz:2, einheit:"°",
@@ -721,7 +721,7 @@ function lehrerBild() {
         el("tbody", {}, DATEN.bloecke.map((b, i) => el("tr", {},
           el("td", {}, `${i + 1}. ${b.titel}`),
           el("td", {}, istFrei(i) ? "frei" : "gesperrt"),
-          el("td", {}, ergebnisse[i] ? `${ergebnisse[i].punkte} / ${ergebnisse[i].total}` : "–"))))),
+          el("td", {}, ergebnisse[i] ? `${ergebnisse[i].punkte} / ${ergebnisse[i].total}` : "-"))))),
       el("div", { class: "zeile", style: "margin-top:12px" },
         el("button", { onclick: () => { DATEN.bloecke.forEach((_, i) => freigeben(i)); oeffnen(); } }, "Alle Blöcke freischalten"),
         el("button", { onclick: () => frage("Freischaltungen auf diesem Gerät zurücksetzen? Nur Block 1 bleibt offen.", () => { Speicher.schreib("frei", [0]); oeffnen(); }, "Zurücksetzen") }, "Sperren zurücksetzen"),
