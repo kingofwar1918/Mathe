@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Konstruktionen im Dreieck</title>
+<style>
+:root{
+  --bg:#f4f6f9; --karte:#ffffff; --text:#1b2430; --gedaempft:#5b6779;
+  --akzent:#1f4e79; --akzent-hell:#2e6bb0; --rand:#d9dfe7;
+  --richtig:#1e7f4f; --falsch:#b3352c; --hinweis:#8a6d1f;
+  --radius:14px; --tap:48px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+     background:var(--bg);color:var(--text);font-size:17px;line-height:1.5}
+.huelle{max-width:820px;margin:0 auto;padding:16px 16px 64px}
+h1{font-size:1.5rem;margin:.2em 0}
+h2{font-size:1.2rem;margin:.6em 0 .3em}
+.karte{background:var(--karte);border:1px solid var(--rand);border-radius:var(--radius);
+       padding:18px;margin-bottom:14px}
+button{font:inherit;min-height:var(--tap);padding:12px 18px;border-radius:10px;
+       border:1px solid var(--rand);background:var(--karte);color:var(--text);cursor:pointer}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:3px solid var(--akzent-hell);outline-offset:2px}
+button[disabled]{cursor:default}
+.primaer{background:var(--akzent);border-color:var(--akzent);color:#fff;font-weight:600}
+.antworten{display:grid;gap:10px;margin:14px 0}
+.antwort{text-align:left;width:100%}
+.antwort.richtig{background:#e6f4ec;border-color:var(--richtig);color:var(--richtig);font-weight:600}
+.antwort.falsch{background:#fbeceb;border-color:var(--falsch);color:var(--falsch)}
+.antwort[disabled]{opacity:1}
+.leiste{height:8px;background:var(--rand);border-radius:99px;overflow:hidden;margin:10px 0}
+.leiste > i{display:block;height:100%;background:var(--akzent-hell);width:0;transition:width .25s}
+.zeile{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gedaempft{color:var(--gedaempft);font-size:.92rem}
+.rueckmeldung{margin-top:12px;padding:12px;border-radius:10px;background:#f0f3f7}
+.rueckmeldung.ok{background:#e6f4ec;color:var(--richtig)}
+.rueckmeldung.nein{background:#fbeceb;color:var(--falsch)}
+.verborgen{display:none !important}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rand);vertical-align:top}
+input[type=text],input[type=password]{font:inherit;min-height:var(--tap);
+  padding:10px;border:1px solid var(--rand);border-radius:10px;width:100%;background:#fff}
+.block{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.block .nr{font-size:.85rem;color:var(--gedaempft)}
+.block.gesperrt{opacity:.75;background:#eef1f5}
+.abzeichen{display:inline-block;font-size:.85rem;padding:3px 10px;border-radius:99px;background:#e6f4ec;color:var(--richtig);font-weight:600}
+.abzeichen.offen{background:#e8eef7;color:var(--akzent)}
+.abzeichen.zu{background:#eceff3;color:var(--gedaempft)}
+.reihe-pool,.reihe-ziel{display:grid;gap:8px;margin:10px 0}
+.reihe-ziel{min-height:56px;padding:8px;border:2px dashed var(--rand);border-radius:10px}
+.reihe-ziel .schritt{background:#e8eef7;border-color:var(--akzent-hell)}
+.schritt{text-align:left;width:100%}
+.schritt.richtig{background:#e6f4ec;border-color:var(--richtig)}
+.schritt.falsch{background:#fbeceb;border-color:var(--falsch)}
+.figur{width:100%;max-width:620px;display:block;margin:10px auto;background:#fff;border:1px solid var(--rand);border-radius:10px;touch-action:manipulation}
+.zahlfeld{display:flex;gap:10px;align-items:center;max-width:320px}
+.zahlfeld input{font:inherit;min-height:var(--tap);padding:10px;border:1px solid var(--rand);border-radius:10px;width:100%;background:#fff}
+.papier{background:#fdf6e3;border-color:#e8d9a8}
+.dialog-hg{position:fixed;inset:0;background:rgba(20,28,38,.45);display:flex;
+           align-items:center;justify-content:center;padding:20px;z-index:50}
+.dialog{background:#fff;border-radius:var(--radius);padding:20px;max-width:420px;width:100%}
+@media print{
+  body{background:#fff;font-size:12pt}
+  button,.nicht-drucken{display:none !important}
+  .karte{border:1px solid #999;break-inside:avoid;margin-bottom:8px}
+  .huelle{max-width:none;padding:0}
+}
+</style>
+</head>
+<body>
+<div class="huelle">
+  <header class="nicht-drucken">
+    <h1 id="titel"></h1>
+    <p class="gedaempft" id="untertitel"></p>
+  </header>
+  <main id="buehne"></main>
+</div>
+
+<script>
+/* ========================================================================
+   1. INHALT — Nur dieser Block wird angepasst.
+
+   Jeder Themenblock hat: titel, beschreibung, code (verschlüsselt, siehe
+   unten; null = von Anfang an offen) und aufgaben.
+
+   Aufgabentypen:
+   • mc     – Auswahl:      { typ:"mc", frage, antworten:[...], richtig: Index, erklaerung }
+   • reihe  – Reihenfolge:  { typ:"reihe", frage, schritte:[in richtiger Reihenfolge], erklaerung }
+   • zahl   – Zahleingabe:  { typ:"zahl", frage, loesung, toleranz, einheit, erklaerung, papier:true/false }
+   • klick  – Punkt antippen in einer Figur:
+              { typ:"klick", frage, dreieck:"spitz"|"stumpf", linien:"mittelsenkrechte"|
+                "winkelhalbierende"|"hoehen"|"seitenhalbierende", erklaerung }
+
+   Freischalt-Codes und Lehrer-PIN stehen nur verschlüsselt im Code, damit
+   sie nicht im Quelltext nachgelesen werden können. Neue Codes erzeugt
+   die Funktion streuwert("NEUERCODE") in der Browser-Konsole.
+   ======================================================================== */
+const DATEN = {
+  titel: "Konstruktionen im Dreieck",
+  untertitel: "Mathbuch 2, LU F. Arbeite die Themenblöcke der Reihe nach durch. Neue Blöcke schaltet deine Lehrperson frei.",
+  lehrerPin: "yjc1fz",
+  bestanden: 0.8,
+  bloecke: [
+    {
+      titel: "Grundkonstruktionen",
+      beschreibung: "Mittelsenkrechte, Winkelhalbierende, Lot",
+      code: null,
+      aufgaben: [
+        { typ:"reihe", frage:"Bringe die Schritte für die Mittelsenkrechte der Strecke AB in die richtige Reihenfolge.",
+          schritte:["Zirkel mehr als halb so weit öffnen, wie AB lang ist","Um A je einen Bogen oberhalb und unterhalb von AB schlagen","Mit derselben Zirkelöffnung die Bögen um B schlagen","Die beiden Schnittpunkte der Bögen verbinden"],
+          erklaerung:"Die Verbindungslinie der Schnittpunkte ist die Mittelsenkrechte. Sie halbiert AB und steht senkrecht darauf." },
+        { typ:"mc", frage:"Warum muss der Zirkel mehr als halb so weit geöffnet sein, wie AB lang ist?",
+          antworten:["Sonst schneiden sich die Bögen nicht","Sonst steht die Linie nicht senkrecht","Damit die Bögen besser sichtbar sind","Das spielt keine Rolle"], richtig:0,
+          erklaerung:"Sind die Bögen zu klein, treffen sie sich nicht – dann gibt es keine Schnittpunkte zum Verbinden." },
+        { typ:"mc", frage:"Welche Eigenschaft haben alle Punkte auf der Mittelsenkrechten von AB?",
+          antworten:["Sie sind von A und B gleich weit entfernt","Sie liegen alle auf der Strecke AB","Sie sind von zwei Geraden gleich weit entfernt","Sie sind alle gleich weit von der Strecke AB entfernt"], richtig:0,
+          erklaerung:"Die Mittelsenkrechte ist der geometrische Ort aller Punkte, die von A und B den gleichen Abstand haben." },
+        { typ:"reihe", frage:"Bringe die Schritte für die Winkelhalbierende in die richtige Reihenfolge.",
+          schritte:["Einen Kreisbogen um den Scheitel S schlagen, der beide Schenkel schneidet","Um beide Schnittpunkte je einen gleich grossen Bogen schlagen","S mit dem Schnittpunkt dieser zwei Bögen verbinden"],
+          erklaerung:"So entsteht die Winkelhalbierende w. Sie teilt den Winkel in zwei gleich grosse Winkel." },
+        { typ:"mc", frage:"Welche Eigenschaft haben alle Punkte auf einer Winkelhalbierenden?",
+          antworten:["Sie sind von beiden Schenkeln gleich weit entfernt","Sie sind vom Scheitel gleich weit entfernt","Sie sind von zwei Punkten gleich weit entfernt","Sie liegen auf einem Kreis um den Scheitel"], richtig:0,
+          erklaerung:"Die Winkelhalbierende ist der geometrische Ort aller Punkte, die von zwei Geraden (den Schenkeln) gleich weit entfernt sind." },
+        { typ:"reihe", frage:"Bringe die Schritte für das Lot von P auf die Gerade g in die richtige Reihenfolge.",
+          schritte:["Einen Kreisbogen um P schlagen, der g in zwei Punkten T und Q schneidet","Um T und Q je einen gleich grossen Bogen schlagen","P mit dem Schnittpunkt der beiden Bögen verbinden"],
+          erklaerung:"Die Verbindungslinie ist das Lot. Es steht senkrecht auf g." },
+        { typ:"mc", frage:"Das Lot von P auf die Gerade g ist …",
+          antworten:["die Senkrechte zu g durch den Punkt P","die Parallele zu g durch den Punkt P","die Mittelsenkrechte der Strecke von P zu g","die Winkelhalbierende bei P"], richtig:0,
+          erklaerung:"«Das Lot fällen» heisst: eine Senkrechte von einem Punkt auf eine Gerade zeichnen." },
+        { typ:"mc", frage:"Bei der Lot-Konstruktion konstruierst du eigentlich …",
+          antworten:["die Mittelsenkrechte der Strecke TQ","die Winkelhalbierende bei P","einen Kreis um T","die Parallele zu g"], richtig:0,
+          erklaerung:"P und der Schnittpunkt der Bögen sind beide von T und Q gleich weit entfernt. Darum liegen sie auf der Mittelsenkrechten von TQ." }
+      ]
+    },
+    {
+      titel: "Geometrische Orte",
+      beschreibung: "Wo liegen alle Punkte, die … ?",
+      code: "376kl0",
+      aufgaben: [
+        { typ:"mc", frage:"Ein Jugendlokal soll gleich weit vom Hauptbahnhof und vom Bahnhof Stadelhofen entfernt sein. Wo liegen alle möglichen Orte?",
+          antworten:["Auf der Mittelsenkrechten der Strecke Hauptbahnhof–Stadelhofen","Auf der Winkelhalbierenden","Genau in der Mitte zwischen den Bahnhöfen, sonst nirgends","Auf einem Kreis um den Hauptbahnhof"], richtig:0,
+          erklaerung:"Gleich weit von zwei Punkten entfernt → Mittelsenkrechte. Die Mitte der Strecke ist nur einer dieser Punkte." },
+        { typ:"mc", frage:"Das Lokal soll nun auch noch gleich weit vom Bahnhof Enge entfernt sein. Wie findest du den Ort?",
+          antworten:["Schnittpunkt von zwei Mittelsenkrechten im Dreieck der drei Bahnhöfe","Schnittpunkt von zwei Winkelhalbierenden","Schnittpunkt von zwei Höhen","Mitte der längsten Seite"], richtig:0,
+          erklaerung:"Das ist der Umkreismittelpunkt U des Dreiecks. Er ist von allen drei Ecken gleich weit entfernt." },
+        { typ:"mc", frage:"Eine Verteidigerin will zu beiden «Schusslinien» (Ball–linker Pfosten und Ball–rechter Pfosten) den gleichen Abstand haben. Wo steht sie?",
+          antworten:["Auf der Winkelhalbierenden zwischen den beiden Schusslinien","Auf der Mittelsenkrechten der Torlinie","Auf der Höhe vom Ball auf die Torlinie","Genau vor dem linken Pfosten"], richtig:0,
+          erklaerung:"Gleich weit von zwei Geraden entfernt → Winkelhalbierende." },
+        { typ:"mc", frage:"Ein Brunnen soll gleich weit von zwei geraden Strassen entfernt sein, die sich kreuzen. Wo kann er stehen?",
+          antworten:["Auf einer Winkelhalbierenden der beiden Strassen","Auf der Mittelsenkrechten der Kreuzung","Nur genau auf der Kreuzung","Auf einem Kreis um die Kreuzung"], richtig:0,
+          erklaerung:"Abstand zu zwei Geraden → Winkelhalbierende." },
+        { typ:"mc", frage:"Eine Antenne soll von drei Dörfern gleich weit entfernt sein. Welchen Punkt suchst du?",
+          antworten:["Den Umkreismittelpunkt","Den Inkreismittelpunkt","Den Schwerpunkt","Den Höhenschnittpunkt"], richtig:0,
+          erklaerung:"Gleich weit von drei Punkten → Schnittpunkt der Mittelsenkrechten = Umkreismittelpunkt." },
+        { typ:"mc", frage:"In einem dreieckigen Park soll ein möglichst grosser runder Platz entstehen, der alle drei Wege am Rand berührt. Wo ist seine Mitte?",
+          antworten:["Im Inkreismittelpunkt","Im Umkreismittelpunkt","Im Höhenschnittpunkt","In einer Ecke"], richtig:0,
+          erklaerung:"Der Platz berührt alle drei Seiten → Inkreis. Sein Mittelpunkt ist der Schnittpunkt der Winkelhalbierenden." },
+        { typ:"mc", frage:"Wie viele Punkte gibt es, die von zwei Punkten A und B gleich weit entfernt sind?",
+          antworten:["Unendlich viele","Genau einen","Genau zwei","Keinen"], richtig:0,
+          erklaerung:"Alle Punkte der Mittelsenkrechten – das ist eine ganze Gerade." },
+        { typ:"mc", frage:"Knacknuss: A, B und C liegen auf einer Geraden. Gibt es einen Punkt, der von allen drei gleich weit entfernt ist?",
+          antworten:["Nein, die Mittelsenkrechten sind parallel und schneiden sich nie","Ja, der Mittelpunkt von B","Ja, unendlich viele","Ja, genau zwei"], richtig:0,
+          erklaerung:"Die Mittelsenkrechten von AB und BC stehen beide senkrecht auf derselben Geraden. Sie sind parallel – es gibt keinen Schnittpunkt." }
+      ]
+    },
+    {
+      titel: "Besondere Punkte im Dreieck",
+      beschreibung: "Umkreis, Inkreis, Höhenschnittpunkt",
+      code: "l2gbut",
+      aufgaben: [
+        { typ:"klick", frage:"Hier sind die drei Mittelsenkrechten eingezeichnet. Tippe auf den Umkreismittelpunkt U.", dreieck:"spitz", linien:"mittelsenkrechte",
+          erklaerung:"U ist der Schnittpunkt der Mittelsenkrechten. Im spitzwinkligen Dreieck liegt er innen." },
+        { typ:"klick", frage:"Hier sind die drei Winkelhalbierenden eingezeichnet. Tippe auf den Inkreismittelpunkt I.", dreieck:"spitz", linien:"winkelhalbierende",
+          erklaerung:"I ist der Schnittpunkt der Winkelhalbierenden. Er liegt immer innen." },
+        { typ:"mc", frage:"Die drei Mittelsenkrechten eines Dreiecks schneiden sich im …",
+          antworten:["Umkreismittelpunkt U","Inkreismittelpunkt I","Schwerpunkt S","Höhenschnittpunkt H"], richtig:0,
+          erklaerung:"Merkhilfe: Mittelsenkrechte → Umkreis." },
+        { typ:"mc", frage:"Die drei Winkelhalbierenden eines Dreiecks schneiden sich im …",
+          antworten:["Inkreismittelpunkt I","Umkreismittelpunkt U","Schwerpunkt S","Höhenschnittpunkt H"], richtig:0,
+          erklaerung:"Merkhilfe: Winkelhalbierende → Inkreis." },
+        { typ:"mc", frage:"Was ist eine Höhe im Dreieck?",
+          antworten:["Das Lot von einer Ecke auf die gegenüberliegende Seite","Die Verbindung einer Ecke mit der Mitte der Gegenseite","Die Senkrechte durch die Mitte einer Seite","Die längste Seite"], richtig:0,
+          erklaerung:"Die Höhe h_c ist das Lot von C auf die Seite c (oder deren Verlängerung)." },
+        { typ:"klick", frage:"Dieses Dreieck ist stumpfwinklig. Die Höhen sind verlängert eingezeichnet. Tippe auf den Höhenschnittpunkt H.", dreieck:"stumpf", linien:"hoehen",
+          erklaerung:"Im stumpfwinkligen Dreieck liegt H ausserhalb des Dreiecks." },
+        { typ:"klick", frage:"Stumpfwinkliges Dreieck mit den drei Mittelsenkrechten: Tippe auf den Umkreismittelpunkt U.", dreieck:"stumpf", linien:"mittelsenkrechte",
+          erklaerung:"Im stumpfwinkligen Dreieck liegt U ausserhalb des Dreiecks." },
+        { typ:"mc", frage:"Wo liegt der Umkreismittelpunkt in einem rechtwinkligen Dreieck?",
+          antworten:["Genau in der Mitte der Hypotenuse","In der Ecke mit dem rechten Winkel","Immer ausserhalb","Im Schwerpunkt"], richtig:0,
+          erklaerung:"Spitzwinklig: innen. Rechtwinklig: Mitte der Hypotenuse. Stumpfwinklig: ausserhalb." },
+        { typ:"mc", frage:"Wo liegt der Höhenschnittpunkt in einem rechtwinkligen Dreieck?",
+          antworten:["In der Ecke mit dem rechten Winkel","In der Mitte der Hypotenuse","Immer im Innern","Er existiert nicht"], richtig:0,
+          erklaerung:"Die beiden Katheten sind selbst schon Höhen. Sie treffen sich in der Ecke mit dem rechten Winkel." },
+        { typ:"mc", frage:"Welche beiden Punkte liegen bei jedem Dreieck im Innern?",
+          antworten:["Inkreismittelpunkt I und Schwerpunkt S","Umkreismittelpunkt U und Höhenschnittpunkt H","U und I","H und S"], richtig:0,
+          erklaerung:"U und H können ausserhalb liegen, I und S nie." },
+        { typ:"mc", frage:"Du hast I gefunden. Wie bestimmst du den Radius des Inkreises?",
+          antworten:["Lot von I auf eine Seite fällen und diese Strecke messen","I mit einer Ecke verbinden","Die halbe Seitenlänge nehmen","I mit der Seitenmitte verbinden"], richtig:0,
+          erklaerung:"Der Inkreis berührt die Seiten. Der kürzeste Abstand von I zu einer Seite ist das Lot." }
+      ]
+    },
+    {
+      titel: "Schwerpunkt und Strecken teilen",
+      beschreibung: "Seitenhalbierende, Verhältnis 2 : 1",
+      code: "1jth3r7",
+      aufgaben: [
+        { typ:"mc", frage:"Eine Seitenhalbierende verbindet …",
+          antworten:["eine Seitenmitte mit der gegenüberliegenden Ecke","zwei Seitenmitten miteinander","eine Ecke mit dem Umkreismittelpunkt","eine Ecke senkrecht mit der Gegenseite"], richtig:0,
+          erklaerung:"s_a verbindet die Mitte M_a der Seite a mit der Ecke A." },
+        { typ:"klick", frage:"Hier sind die drei Seitenhalbierenden eingezeichnet. Tippe auf den Schwerpunkt S.", dreieck:"spitz", linien:"seitenhalbierende",
+          erklaerung:"S ist der Schnittpunkt der Seitenhalbierenden. Er liegt immer innen." },
+        { typ:"zahl", frage:"Die Seitenhalbierende s_a ist 9 cm lang. Wie weit ist der Schwerpunkt S von der Ecke A entfernt?", loesung:6, toleranz:0.01, einheit:"cm",
+          erklaerung:"S teilt s_a im Verhältnis 2 : 1. 9 cm : 3 = 3 cm pro Teil. AS sind 2 Teile = 6 cm." },
+        { typ:"zahl", frage:"Die Strecke SM_a (vom Schwerpunkt bis zur Seitenmitte) ist 2.5 cm lang. Wie lang ist AS?", loesung:5, toleranz:0.01, einheit:"cm",
+          erklaerung:"AS = 2 · SM_a = 2 · 2.5 cm = 5 cm." },
+        { typ:"zahl", frage:"AS ist 8 cm lang. Wie lang ist die ganze Seitenhalbierende s_a?", loesung:12, toleranz:0.01, einheit:"cm",
+          erklaerung:"AS sind 2 Teile → 1 Teil = 4 cm. s_a = 3 Teile = 12 cm." },
+        { typ:"reihe", frage:"Die Strecke QT soll in 3 gleiche Teile geteilt werden. Bringe die Schritte in die richtige Reihenfolge.",
+          schritte:["Von Q aus einen beliebigen schrägen Strahl zeichnen","Mit dem Zirkel 3 gleich lange Stücke auf dem Strahl abtragen","Den letzten Punkt P mit T verbinden","Durch die übrigen Punkte Parallelen zu PT zeichnen"],
+          erklaerung:"Die Parallelen übertragen die gleich grossen Stücke vom Strahl auf die Strecke QT." },
+        { typ:"zahl", frage:"Eine Strecke von 10.5 cm wird in 3 gleiche Teile geteilt. Wie lang ist ein Teil?", loesung:3.5, toleranz:0.01, einheit:"cm",
+          erklaerung:"10.5 cm : 3 = 3.5 cm." },
+        { typ:"mc", frage:"Warum lässt sich ein Kartondreieck auf dem Schwerpunkt balancieren?",
+          antworten:["Jede Seitenhalbierende teilt das Dreieck in zwei gleich grosse Flächen","S ist von allen Ecken gleich weit entfernt","S ist von allen Seiten gleich weit entfernt","S liegt immer in der Mitte der längsten Seite"], richtig:0,
+          erklaerung:"Auf jeder Seitenhalbierenden ist links und rechts gleich viel Fläche. S liegt auf allen drei – dort ist das Dreieck im Gleichgewicht." }
+      ]
+    },
+    {
+      titel: "Dreiecke konstruieren",
+      beschreibung: "Kongruenzsätze SSS, SWS, WSW, SsW",
+      code: "7ezsci",
+      aufgaben: [
+        { typ:"mc", frage:"Gegeben: a = 5 cm, b = 6 cm, c = 7 cm. Was trifft zu?",
+          antworten:["SSS – eindeutig konstruierbar","SWS – eindeutig konstruierbar","Nicht konstruierbar","Es gibt zwei verschiedene Lösungen"], richtig:0,
+          erklaerung:"Drei Seiten = SSS. Die Dreiecksungleichung ist erfüllt (5 + 6 > 7)." },
+        { typ:"mc", frage:"Gegeben: b = 4 cm, c = 6 cm, α = 50°. Was trifft zu?",
+          antworten:["SWS – eindeutig, denn α liegt zwischen b und c","SsW – nicht eindeutig","WSW – eindeutig","Nicht konstruierbar"], richtig:0,
+          erklaerung:"α liegt bei A, und dort treffen sich b und c. Also der Winkel zwischen den beiden Seiten: SWS." },
+        { typ:"mc", frage:"Gegeben: c = 7 cm, α = 40°, β = 70°. Was trifft zu?",
+          antworten:["WSW – eindeutig","SWS – eindeutig","SsW – zwei Lösungen","Nicht konstruierbar"], richtig:0,
+          erklaerung:"α und β liegen beide an der Seite c an: WSW. Und 40° + 70° < 180°." },
+        { typ:"mc", frage:"Gegeben: b = 7 cm, c = 5 cm, β = 80°. Was trifft zu?",
+          antworten:["SsW – eindeutig, denn β liegt der längeren Seite gegenüber","SsW – zwei Lösungen","SWS – eindeutig","Nicht konstruierbar"], richtig:0,
+          erklaerung:"β liegt gegenüber von b, und b ist die längere der beiden Seiten. Dann ist SsW eindeutig." },
+        { typ:"mc", frage:"Gegeben: b = 4 cm, c = 7 cm, β = 30°. Was trifft zu?",
+          antworten:["Nicht eindeutig: Es gibt zwei verschiedene Dreiecke","Eindeutig nach SsW","Eindeutig nach SWS","Eindeutig nach WSW"], richtig:0,
+          erklaerung:"β liegt gegenüber der kürzeren Seite b. Der Kreisbogen um A mit Radius b trifft den Schenkel zweimal." },
+        { typ:"mc", frage:"Gegeben: α = 50°, β = 60°, γ = 70°. Was trifft zu?",
+          antworten:["Die Form ist bestimmt, aber nicht die Grösse (ähnliche Dreiecke)","SSS – eindeutig","WSW – eindeutig","Nicht konstruierbar"], richtig:0,
+          erklaerung:"Drei Winkel ergeben ähnliche Dreiecke: gleiche Form, aber beliebige Grösse." },
+        { typ:"mc", frage:"Gegeben: a = 3 cm, b = 4 cm, c = 8 cm. Was trifft zu?",
+          antworten:["Nicht konstruierbar","SSS – eindeutig","Zwei Lösungen","Die Form ist bestimmt, die Grösse nicht"], richtig:0,
+          erklaerung:"3 + 4 = 7 ist kleiner als 8. Die Kreisbögen treffen sich nicht (Dreiecksungleichung verletzt)." },
+        { typ:"zahl", frage:"Gegeben: α = 60° und β = 50°. Wie gross ist γ?", loesung:70, toleranz:0.01, einheit:"°",
+          erklaerung:"Innenwinkelsumme: γ = 180° − 60° − 50° = 70°." },
+        { typ:"mc", frage:"Gegeben sind a = 7 cm, α = 60°, β = 50°. Du hast γ = 70° ausgerechnet. Wie konstruierst du jetzt?",
+          antworten:["WSW: a zeichnen, β bei B und γ bei C antragen","SSS: alle drei Seiten abtragen","SWS: a, γ und b verwenden","Gar nicht, die Angaben reichen nicht"], richtig:0,
+          erklaerung:"β und γ liegen beide an der Seite a an. Ihr Schnittpunkt ist A." },
+        { typ:"reihe", frage:"Konstruktion ohne Rechnen (a = 7 cm, α = 60°, β = 50°): Bringe die Konstruktionsbeschreibung in die richtige Reihenfolge.",
+          schritte:["a hinlegen: gibt B und C","β bei B an a antragen: gibt g₁","Einen Hilfspunkt A' auf g₁ wählen und dort α antragen: gibt g₂","g₂ parallel durch C verschieben: gibt g₃","g₃ schneidet g₁: gibt A"],
+          erklaerung:"Parallele Geraden schneiden g₁ unter demselben Winkel. Darum hat das Dreieck bei A genau den Winkel α." }
+      ]
+    },
+    {
+      titel: "Konstruieren auf Papier",
+      beschreibung: "Mit Zirkel und Geodreieck – mit Selbstkontrolle",
+      code: "1pwzl2u",
+      aufgaben: [
+        { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit a = 6 cm, b = 5 cm, c = 7 cm (SSS). Miss den Winkel γ.", loesung:78.5, toleranz:2, einheit:"°",
+          erklaerung:"Richtig ist γ ≈ 78.5°. Weichst du stark ab: Hast du die Bögen um die richtigen Ecken geschlagen? (Um A mit b, um B mit a.)" },
+        { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit b = 6 cm, c = 5 cm, α = 50° (SWS). Miss die Seite a.", loesung:4.7, toleranz:0.2, einheit:"cm",
+          erklaerung:"Richtig ist a ≈ 4.7 cm. Tipp: c hinlegen, α bei A antragen, darauf b abmessen." },
+        { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit c = 7 cm, α = 40°, β = 65° (WSW). Miss die Seite b.", loesung:6.6, toleranz:0.2, einheit:"cm",
+          erklaerung:"Richtig ist b ≈ 6.6 cm. Tipp: c hinlegen, α bei A und β bei B antragen." },
+        { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit b = 7 cm, c = 5 cm, β = 70° (SsW). Miss die Seite a.", loesung:6.9, toleranz:0.2, einheit:"cm",
+          erklaerung:"Richtig ist a ≈ 6.9 cm. Tipp: c hinlegen, β bei B antragen, Kreisbogen um A mit Radius b." },
+        { typ:"zahl", papier:true, frage:"Konstruiere das Dreieck mit a = 7 cm, α = 60°, β = 50° (wie im Merkheft). Miss die Seite c.", loesung:7.6, toleranz:0.2, einheit:"cm",
+          erklaerung:"Richtig ist c ≈ 7.6 cm. Kontrolle: γ muss 70° sein." },
+        { typ:"zahl", papier:true, frage:"Konstruiere zum Dreieck a = 6 cm, b = 5 cm, c = 7 cm den Umkreis. Miss seinen Radius.", loesung:3.6, toleranz:0.15, einheit:"cm",
+          erklaerung:"Richtig ist r ≈ 3.6 cm. Zwei Mittelsenkrechten genügen. Kontrolle: Der Kreis muss durch alle drei Ecken gehen." },
+        { typ:"zahl", papier:true, frage:"Konstruiere im gleichen Dreieck (6 cm, 5 cm, 7 cm) den Inkreis. Miss seinen Radius.", loesung:1.6, toleranz:0.15, einheit:"cm",
+          erklaerung:"Richtig ist r ≈ 1.6 cm. Zwei Winkelhalbierende genügen, dann das Lot von I auf eine Seite fällen." }
+      ]
+    }
+  ]
+};
+
+/* ========================================================================
+   2. SPEICHER — localStorage, wenn vorhanden, sonst Arbeitsspeicher.
+   ======================================================================== */
+const Speicher = (() => {
+  let vorhanden = false, ersatz = {};
+  const vor = "mathe-konstr-";
+  try {
+    window.localStorage.setItem("__t__", "1");
+    window.localStorage.removeItem("__t__");
+    vorhanden = true;
+  } catch (e) { vorhanden = false; }
+  return {
+    dauerhaft: vorhanden,
+    lies(s, standard) {
+      try {
+        const roh = vorhanden ? window.localStorage.getItem(vor + s) : ersatz[s];
+        return roh == null ? standard : JSON.parse(roh);
+      } catch (e) { return standard; }
+    },
+    schreib(s, w) {
+      try {
+        const roh = JSON.stringify(w);
+        if (vorhanden) window.localStorage.setItem(vor + s, roh); else ersatz[s] = roh;
+      } catch (e) {}
+    },
+    loesche(s) {
+      try { if (vorhanden) window.localStorage.removeItem(vor + s); else delete ersatz[s]; } catch (e) {}
+    }
+  };
+})();
+
+/* ========================================================================
+   3. HILFSMITTEL
+   ======================================================================== */
+const $ = (sel, w = document) => w.querySelector(sel);
+const buehne = $("#buehne");
+
+function el(tag, attribute = {}, ...kinder) {
+  const k = document.createElement(tag);
+  for (const [n, w] of Object.entries(attribute)) {
+    if (n === "class") k.className = w;
+    else if (n.startsWith("on")) k.addEventListener(n.slice(2).toLowerCase(), w);
+    else if (w !== null && w !== undefined) k.setAttribute(n, w);
+  }
+  for (const kind of kinder.flat()) {
+    if (kind == null) continue;
+    k.append(kind instanceof Node ? kind : document.createTextNode(String(kind)));
+  }
+  return k;
+}
+
+function frage(text, beiJa, jaText = "Ja", neinText = "Abbrechen") {
+  const hg = el("div", { class: "dialog-hg nicht-drucken" });
+  const zu = () => hg.remove();
+  hg.append(el("div", { class: "dialog" },
+    el("p", {}, text),
+    el("div", { class: "zeile" },
+      el("button", { class: "primaer", onclick: () => { zu(); beiJa(); } }, jaText),
+      el("button", { onclick: zu }, neinText))));
+  document.body.append(hg);
+}
+
+function mischen(liste) {
+  const a = liste.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* Mischen, aber nie die richtige Reihenfolge zurückgeben */
+function mischenUngleich(liste) {
+  if (liste.length < 2) return liste.slice();
+  let a;
+  do { a = mischen(liste); } while (a.every((x, i) => x === liste[i]));
+  return a;
+}
+
+function streuwert(text) {
+  let x = 5381;
+  for (const c of String(text).trim().toUpperCase()) x = ((x << 5) + x + c.charCodeAt(0)) | 0;
+  return (x >>> 0).toString(36);
+}
+
+function csvHerunterladen(dateiname, zeilen) {
+  const inhalt = "﻿" + zeilen.map(z =>
+    z.map(f => `"${String(f).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([inhalt], { type: "text/csv;charset=utf-8" }));
+  const a = el("a", { href: url, download: dateiname });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function zahlLesen(text) {
+  const t = String(text).trim().replace(",", ".").replace(/[^0-9.\-]/g, "");
+  if (t === "" || t === "." || t === "-") return NaN;
+  return Number(t);
+}
+
+/* ---------- Geometrie für die Klick-Figuren ---------- */
+const G = {
+  add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y }),
+  sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y }),
+  mul: (a, k) => ({ x: a.x * k, y: a.y * k }),
+  len: a => Math.hypot(a.x, a.y),
+  unit: a => G.mul(a, 1 / G.len(a)),
+  perp: u => ({ x: -u.y, y: u.x }),
+  mitte: (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
+  schnitt(p1, d1, p2, d2) {
+    const den = d1.x * d2.y - d1.y * d2.x;
+    const t = ((p2.x - p1.x) * d2.y - (p2.y - p1.y) * d2.x) / den;
+    return G.add(p1, G.mul(d1, t));
+  },
+  fuss(p, a, b) {
+    const d = G.unit(G.sub(b, a));
+    const t = (p.x - a.x) * d.x + (p.y - a.y) * d.y;
+    return G.add(a, G.mul(d, t));
+  }
+};
+const DREIECKE = {
+  spitz:  [{ x: 150, y: 330 }, { x: 470, y: 330 }, { x: 300, y: 90 }],
+  stumpf: [{ x: 120, y: 290 }, { x: 480, y: 290 }, { x: 190, y: 190 }]
+};
+/* Liefert Geraden [{p, d, strecke?}] und den Zielpunkt */
+function figurDaten(art, linien) {
+  const [A, B, C] = DREIECKE[art];
+  const ecken = [A, B, C];
+  const gegen = [[B, C], [C, A], [A, B]];
+  let geraden = [];
+  if (linien === "mittelsenkrechte") {
+    geraden = gegen.map(([p, q]) => ({ p: G.mitte(p, q), d: G.perp(G.unit(G.sub(q, p))) }));
+  } else if (linien === "winkelhalbierende") {
+    geraden = ecken.map((e, i) => {
+      const [p, q] = gegen[i];
+      return { p: e, d: G.unit(G.add(G.unit(G.sub(p, e)), G.unit(G.sub(q, e)))) };
+    });
+  } else if (linien === "hoehen") {
+    geraden = ecken.map((e, i) => {
+      const [p, q] = gegen[i];
+      return { p: e, d: G.unit(G.perp(G.unit(G.sub(q, p)))) };
+    });
+  } else {
+    geraden = ecken.map((e, i) => {
+      const [p, q] = gegen[i];
+      return { p: e, d: G.sub(G.mitte(p, q), e), strecke: G.mitte(p, q) };
+    });
+  }
+  const ziel = G.schnitt(geraden[0].p, geraden[0].d, geraden[1].p, geraden[1].d);
+  return { ecken, geraden, ziel };
+}
+
+/* ========================================================================
+   4. ZUSTAND
+   ======================================================================== */
+const Zustand = {
+  bildschirm: "start",
+  block: 0,
+  index: 0,
+  punkte: 0,
+  protokoll: []     // {frage, korrekt}
+};
+function freigegeben() { return Speicher.lies("frei", [0]); }
+function istFrei(i) { return DATEN.bloecke[i].code === null || freigegeben().includes(i); }
+function freigeben(i) {
+  const f = freigegeben();
+  if (!f.includes(i)) { f.push(i); Speicher.schreib("frei", f); }
+}
+
+/* ========================================================================
+   5. BILDSCHIRME
+   ======================================================================== */
+function zeichnen() {
+  buehne.replaceChildren();
+  window.scrollTo(0, 0);
+  ({ start: startBild, aufgabe: aufgabeBild, ergebnis: ergebnisBild,
+     lehrer: lehrerBild })[Zustand.bildschirm]();
+}
+function zumStart() { Zustand.bildschirm = "start"; zeichnen(); }
+
+function startBild() {
+  const ergebnisse = Speicher.lies("ergebnisse", {});
+  DATEN.bloecke.forEach((b, i) => {
+    const frei = istFrei(i);
+    const best = ergebnisse[i];
+    let status;
+    if (!frei) status = el("span", { class: "abzeichen zu" }, "🔒 gesperrt");
+    else if (best && best.anteil >= DATEN.bestanden) status = el("span", { class: "abzeichen" }, `✓ geschafft (${Math.round(best.anteil * 100)}%)`);
+    else if (best) status = el("span", { class: "abzeichen offen" }, `bisher ${Math.round(best.anteil * 100)}%`);
+    else status = el("span", { class: "abzeichen offen" }, "offen");
+
+    const rechts = el("div", { class: "zeile" });
+    if (frei) {
+      rechts.append(el("button", { class: "primaer", onclick: () => blockStarten(i) }, best ? "Nochmals üben" : "Starten"));
+    } else {
+      const feld = el("input", { type: "text", placeholder: "Freischalt-Code", autocomplete: "off",
+        autocapitalize: "characters", style: "max-width:200px" });
+      const meldung = el("span", { class: "gedaempft" });
+      const pruefen = () => {
+        if (streuwert(feld.value) === b.code) { freigeben(i); zeichnen(); }
+        else { meldung.textContent = "Dieser Code passt nicht."; meldung.style.color = "var(--falsch)"; }
+      };
+      feld.addEventListener("keydown", e => { if (e.key === "Enter") pruefen(); });
+      rechts.append(feld, el("button", { onclick: pruefen }, "Freischalten"), meldung);
+    }
+
+    buehne.append(el("div", { class: "karte block" + (frei ? "" : " gesperrt") },
+      el("div", {},
+        el("div", { class: "nr" }, `Block ${i + 1} · ${b.aufgaben.length} Aufgaben`),
+        el("h2", { style: "margin:.1em 0" }, b.titel),
+        el("div", { class: "gedaempft" }, b.beschreibung),
+        el("div", { style: "margin-top:6px" }, status)),
+      rechts));
+  });
+  buehne.append(el("div", { class: "zeile nicht-drucken" },
+    el("button", { onclick: () => { Zustand.bildschirm = "lehrer"; zeichnen(); } }, "Für die Lehrperson")));
+}
+
+function blockStarten(i) {
+  Zustand.block = i;
+  Zustand.index = 0;
+  Zustand.punkte = 0;
+  Zustand.protokoll = [];
+  Zustand.bildschirm = "aufgabe";
+  zeichnen();
+}
+
+function aufgabeBild() {
+  const b = DATEN.bloecke[Zustand.block];
+  const a = b.aufgaben[Zustand.index];
+  const total = b.aufgaben.length;
+
+  const rueck = el("div", { class: "rueckmeldung verborgen" });
+  const weiter = el("button", { class: "primaer verborgen", style: "margin-top:12px",
+    onclick: weiterGehen }, Zustand.index + 1 < total ? "Weiter" : "Zum Ergebnis");
+
+  const fertig = (korrekt, text) => {
+    if (korrekt) Zustand.punkte++;
+    Zustand.protokoll.push({ frage: a.frage, korrekt });
+    rueck.className = "rueckmeldung " + (korrekt ? "ok" : "nein");
+    rueck.replaceChildren(el("strong", {}, korrekt ? "Richtig. " : "Noch nicht. "),
+      document.createTextNode(text || a.erklaerung || ""));
+    weiter.classList.remove("verborgen");
+    weiter.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const inhalt = { mc: mcTeil, reihe: reiheTeil, zahl: zahlTeil, klick: klickTeil }[a.typ](a, fertig);
+
+  buehne.append(
+    el("div", { class: "zeile nicht-drucken", style: "justify-content:space-between" },
+      el("span", { class: "gedaempft" }, `${b.titel} · Aufgabe ${Zustand.index + 1} von ${total}`),
+      el("button", { onclick: () => frage("Block abbrechen? Dein Fortschritt in diesem Durchgang geht verloren.", zumStart, "Abbrechen", "Weiterarbeiten") }, "Zur Übersicht")),
+    el("div", { class: "leiste nicht-drucken" }, el("i", { style: `width:${Zustand.index / total * 100}%` })),
+    el("div", { class: "karte" + (a.papier ? " papier" : "") },
+      a.papier ? el("p", { class: "gedaempft", style: "margin-top:0" }, "✏️ Auf Papier konstruieren: Bleistift spitz, Zirkel, Geodreieck. Dann messen und den Wert eingeben.") : null,
+      el("h2", {}, a.frage),
+      inhalt, rueck, weiter));
+}
+
+/* ---------- Auswahl ---------- */
+function mcTeil(a, fertig) {
+  const box = el("div", { class: "antworten" });
+  const knoepfe = [];
+  mischen(a.antworten.map((t, i) => ({ t, i }))).forEach(o => {
+    const k = el("button", { class: "antwort", onclick: () => {
+      knoepfe.forEach(x => {
+        x.b.disabled = true;
+        if (x.i === a.richtig) x.b.classList.add("richtig");
+        else if (x.b === k) x.b.classList.add("falsch");
+      });
+      fertig(o.i === a.richtig);
+    } }, o.t);
+    knoepfe.push({ b: k, i: o.i });
+    box.append(k);
+  });
+  return box;
+}
+
+/* ---------- Reihenfolge ---------- */
+function reiheTeil(a, fertig) {
+  const gewaehlt = [];
+  let offen = mischenUngleich(a.schritte.map((t, i) => ({ t, i })));
+  const pool = el("div", { class: "reihe-pool" });
+  const ziel = el("div", { class: "reihe-ziel" });
+  const pruef = el("button", { class: "primaer", disabled: "" }, "Reihenfolge prüfen");
+  const neu = el("button", {}, "Neu anordnen");
+  let erledigt = false;
+
+  const zeig = () => {
+    pool.replaceChildren(...offen.map(o => el("button", { class: "schritt", onclick: () => {
+      if (erledigt) return;
+      offen = offen.filter(x => x !== o); gewaehlt.push(o); zeig();
+    } }, o.t)));
+    ziel.replaceChildren(...(gewaehlt.length ? gewaehlt.map((o, n) =>
+      el("button", { class: "schritt", onclick: () => {
+        if (erledigt) return;
+        gewaehlt.splice(n, 1); offen.push(o); zeig();
+      } }, `${n + 1}. ${o.t}`)) : [el("span", { class: "gedaempft" }, "Tippe die Schritte oben in der richtigen Reihenfolge an.")]));
+    if (offen.length === 0 && !erledigt) pruef.removeAttribute("disabled"); else pruef.setAttribute("disabled", "");
+  };
+  pruef.addEventListener("click", () => {
+    erledigt = true;
+    const korrekt = gewaehlt.every((o, n) => o.i === n);
+    [...ziel.children].forEach((k, n) => {
+      k.disabled = true;
+      k.classList.add(gewaehlt[n].i === n ? "richtig" : "falsch");
+    });
+    pruef.setAttribute("disabled", ""); neu.setAttribute("disabled", "");
+    const richtigeFolge = a.schritte.map((t, n) => `${n + 1}. ${t}`).join("  ");
+    fertig(korrekt, korrekt ? a.erklaerung : `Richtige Reihenfolge: ${richtigeFolge}. ${a.erklaerung}`);
+  });
+  neu.addEventListener("click", () => { if (erledigt) return; offen = offen.concat(gewaehlt.splice(0)); zeig(); });
+  zeig();
+  return el("div", {},
+    el("p", { class: "gedaempft", style: "margin-bottom:0" }, "Schritte zur Auswahl:"), pool,
+    el("p", { class: "gedaempft", style: "margin-bottom:0" }, "Deine Reihenfolge (zum Entfernen antippen):"), ziel,
+    el("div", { class: "zeile" }, pruef, neu));
+}
+
+/* ---------- Zahl ---------- */
+function zahlTeil(a, fertig) {
+  const feld = el("input", { type: "text", inputmode: "decimal", placeholder: "Zahl eingeben", autocomplete: "off" });
+  const fehler = el("p", { class: "gedaempft verborgen", style: "color:var(--falsch)" }, "Gib zuerst eine Zahl ein.");
+  const knopf = el("button", { class: "primaer" }, "Antwort prüfen");
+  const pruefen = () => {
+    const w = zahlLesen(feld.value);
+    if (isNaN(w)) { fehler.classList.remove("verborgen"); return; }
+    fehler.classList.add("verborgen");
+    feld.disabled = true; knopf.disabled = true;
+    const korrekt = Math.abs(w - a.loesung) <= a.toleranz + 1e-9;
+    fertig(korrekt, korrekt ? a.erklaerung :
+      `Deine Eingabe: ${w} ${a.einheit}. ${a.erklaerung}`);
+  };
+  feld.addEventListener("input", () => fehler.classList.add("verborgen"));
+  feld.addEventListener("keydown", e => { if (e.key === "Enter") pruefen(); });
+  knopf.addEventListener("click", pruefen);
+  return el("div", {},
+    el("div", { class: "zahlfeld" }, feld, el("span", {}, a.einheit)),
+    a.papier ? el("p", { class: "gedaempft" }, `Als richtig gilt eine Abweichung bis ±${a.toleranz} ${a.einheit}.`) : null,
+    fehler, el("div", { class: "zeile", style: "margin-top:10px" }, knopf));
+}
+
+/* ---------- Punkt antippen ---------- */
+function klickTeil(a, fertig) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 600 420");
+  svg.setAttribute("class", "figur");
+  const mach = (tag, att) => { const e = document.createElementNS(NS, tag); for (const k in att) e.setAttribute(k, att[k]); svg.append(e); return e; };
+  const { ecken, geraden, ziel } = figurDaten(a.dreieck, a.linien);
+  const farben = ["#2e6bb0", "#1e7f4f", "#8a3fb0"];
+  geraden.forEach((g, i) => {
+    const d = G.unit(g.d);
+    const p1 = g.strecke ? g.p : G.sub(g.p, G.mul(d, 900));
+    const p2 = g.strecke ? g.strecke : G.add(g.p, G.mul(d, 900));
+    mach("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: farben[i], "stroke-width": 2 });
+  });
+  mach("polygon", { points: ecken.map(e => `${e.x},${e.y}`).join(" "), fill: "rgba(31,78,121,.05)", stroke: "#1b2430", "stroke-width": 2.5 });
+  ["A", "B", "C"].forEach((n, i) => {
+    const e = ecken[i];
+    const s = G.sub(e, G.mul(G.add(G.add(ecken[0], ecken[1]), ecken[2]), 1 / 3));
+    const t = mach("text", { x: e.x + G.unit(s).x * 18, y: e.y + G.unit(s).y * 18 + 6, "font-size": 18, "text-anchor": "middle", fill: "#1b2430" });
+    t.textContent = n;
+  });
+  let erledigt = false;
+  svg.addEventListener("click", ev => {
+    if (erledigt) return;
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const m = svg.getScreenCTM(); if (!m) return;
+    const p = pt.matrixTransform(m.inverse());
+    erledigt = true;
+    const korrekt = Math.hypot(p.x - ziel.x, p.y - ziel.y) <= 24;
+    mach("circle", { cx: p.x, cy: p.y, r: 7, fill: korrekt ? "#1e7f4f" : "#b3352c" });
+    mach("circle", { cx: ziel.x, cy: ziel.y, r: 12, fill: "none", stroke: "#1e7f4f", "stroke-width": 3 });
+    fertig(korrekt, korrekt ? a.erklaerung : `Der gesuchte Punkt ist grün eingekreist: Dort schneiden sich alle drei Linien. ${a.erklaerung}`);
+  });
+  return el("div", {}, svg, el("p", { class: "gedaempft" }, "Tippe genau auf den Schnittpunkt."));
+}
+
+function weiterGehen() {
+  const b = DATEN.bloecke[Zustand.block];
+  Zustand.index++;
+  if (Zustand.index >= b.aufgaben.length) {
+    const anteil = Zustand.punkte / b.aufgaben.length;
+    const ergebnisse = Speicher.lies("ergebnisse", {});
+    if (!ergebnisse[Zustand.block] || anteil >= ergebnisse[Zustand.block].anteil)
+      ergebnisse[Zustand.block] = { anteil, punkte: Zustand.punkte, total: b.aufgaben.length };
+    Speicher.schreib("ergebnisse", ergebnisse);
+    const verlauf = Speicher.lies("verlauf", []);
+    verlauf.push({ block: Zustand.block, punkte: Zustand.punkte, total: b.aufgaben.length, zeit: Date.now() });
+    Speicher.schreib("verlauf", verlauf.slice(-200));
+    Zustand.bildschirm = "ergebnis";
+  }
+  zeichnen();
+}
+
+function ergebnisBild() {
+  const b = DATEN.bloecke[Zustand.block];
+  const total = b.aufgaben.length;
+  const anteil = Zustand.punkte / total;
+  const geschafft = anteil >= DATEN.bestanden;
+  const naechster = Zustand.block + 1 < DATEN.bloecke.length ? Zustand.block + 1 : null;
+  buehne.append(el("div", { class: "karte" },
+    el("h2", {}, `${b.titel}: ${Zustand.punkte} von ${total} richtig (${Math.round(anteil * 100)}%)`),
+    el("p", { class: "rueckmeldung " + (geschafft ? "ok" : "") }, geschafft
+      ? (naechster !== null ? (istFrei(naechster) ? "Geschafft! Du kannst mit dem nächsten Block weitermachen." : "Geschafft! Der nächste Block wird von deiner Lehrperson freigeschaltet.") : "Geschafft! Du hast alle Blöcke bearbeitet.")
+      : `Für «geschafft» brauchst du ${Math.round(DATEN.bestanden * 100)}%. Schau dir die Aufgaben mit ✗ nochmals an und übe den Block noch einmal.`),
+    el("table", {}, el("tbody", {}, Zustand.protokoll.map(z =>
+      el("tr", {}, el("td", { style: `color:var(--${z.korrekt ? "richtig" : "falsch"});font-weight:700` }, z.korrekt ? "✓" : "✗"), el("td", {}, z.frage))))),
+    el("div", { class: "zeile nicht-drucken", style: "margin-top:14px" },
+      el("button", { class: "primaer", onclick: () => blockStarten(Zustand.block) }, "Nochmals üben"),
+      naechster !== null && istFrei(naechster) ? el("button", { onclick: () => blockStarten(naechster) }, "Nächster Block") : null,
+      el("button", { onclick: () => window.print() }, "Ergebnis drucken"),
+      el("button", { onclick: zumStart }, "Zur Übersicht"))));
+}
+
+function lehrerBild() {
+  const feld = el("input", { type: "password", inputmode: "numeric", placeholder: "PIN", autocomplete: "off" });
+  const bereich = el("div");
+  const oeffnen = () => {
+    if (streuwert(feld.value) !== DATEN.lehrerPin) {
+      bereich.replaceChildren(el("p", { class: "rueckmeldung nein" }, "PIN stimmt nicht."));
+      return;
+    }
+    const ergebnisse = Speicher.lies("ergebnisse", {});
+    const verlauf = Speicher.lies("verlauf", []);
+    bereich.replaceChildren(
+      el("p", { class: "gedaempft" }, Speicher.dauerhaft
+        ? "Alle Angaben gelten nur für dieses Gerät."
+        : "Achtung: In dieser Ansicht wird nichts dauerhaft gespeichert."),
+      el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Block"), el("th", {}, "Status"), el("th", {}, "Bestes Ergebnis"))),
+        el("tbody", {}, DATEN.bloecke.map((b, i) => el("tr", {},
+          el("td", {}, `${i + 1}. ${b.titel}`),
+          el("td", {}, istFrei(i) ? "frei" : "gesperrt"),
+          el("td", {}, ergebnisse[i] ? `${ergebnisse[i].punkte} / ${ergebnisse[i].total}` : "–"))))),
+      el("div", { class: "zeile", style: "margin-top:12px" },
+        el("button", { onclick: () => { DATEN.bloecke.forEach((_, i) => freigeben(i)); oeffnen(); } }, "Alle Blöcke freischalten"),
+        el("button", { onclick: () => frage("Freischaltungen auf diesem Gerät zurücksetzen? Nur Block 1 bleibt offen.", () => { Speicher.schreib("frei", [0]); oeffnen(); }, "Zurücksetzen") }, "Sperren zurücksetzen"),
+        el("button", { onclick: () => csvHerunterladen("konstruktionen-durchgaenge.csv",
+          [["Datum", "Block", "Richtig", "Total"]].concat(verlauf.map(v =>
+            [new Date(v.zeit).toLocaleString("de-CH"), DATEN.bloecke[v.block].titel, v.punkte, v.total]))) }, "Durchgänge als CSV"),
+        el("button", { onclick: () => frage("Alle Ergebnisse auf diesem Gerät löschen?", () => {
+          Speicher.loesche("ergebnisse"); Speicher.loesche("verlauf"); oeffnen(); }, "Löschen") }, "Ergebnisse löschen")));
+  };
+  feld.addEventListener("keydown", e => { if (e.key === "Enter") oeffnen(); });
+  buehne.append(el("div", { class: "karte" },
+    el("h2", {}, "Für die Lehrperson"),
+    feld,
+    el("div", { class: "zeile", style: "margin-top:10px" },
+      el("button", { class: "primaer", onclick: oeffnen }, "Öffnen"),
+      el("button", { onclick: zumStart }, "Zurück")),
+    bereich));
+}
+
+/* ========================================================================
+   6. START
+   ======================================================================== */
+$("#titel").textContent = DATEN.titel;
+$("#untertitel").textContent = DATEN.untertitel;
+document.title = DATEN.titel;
+zeichnen();
+</script>
+</body>
+</html>
